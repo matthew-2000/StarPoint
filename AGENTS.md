@@ -129,11 +129,23 @@ Do not add SwiftData, CloudKit, backend storage, or cloud sync in the MVP unless
 
 ## Sync
 
-Do not implement WatchConnectivity in the first milestone.
+Basic WatchConnectivity sync exists and must stay lightweight.
 
-The Watch app should work alone first.
+Current sync scope:
 
-Sync between iPhone and Apple Watch can be added later, after the core Watch experience is stable.
+- iPhone sends local team names and scoring mode to Apple Watch when connectivity is available
+- Apple Watch saves received settings locally and uses them for future new matches
+- Apple Watch can send completed match summaries back to iPhone
+
+The Watch app must still work alone. The iPhone must not be required during an active match and must not become the required source of truth for active scoring.
+
+Keep clear separation between:
+
+- Local Watch active match state
+- Local iPhone settings and history
+- WatchConnectivity transport
+
+Do not add CloudKit, backend sync, or cloud storage in the MVP.
 
 ## Development Priorities
 
@@ -147,12 +159,14 @@ Current status:
 - Basic match lifecycle exists: start, resume, reset, end
 - Basic iPhone companion exists
 - Local iPhone settings exist for team names and scoring mode
+- Local completed match history exists
+- Basic Watch/iPhone sync exists for settings and completed match summaries
 
 Recommended next order:
 
-1. Minimal completed match history review
-2. Watch/iPhone sync
-3. Polish
+1. Polish
+2. Improve match history review
+3. Add advanced rules only if needed
 
 Do not build advanced features before the core match flow works well.
 

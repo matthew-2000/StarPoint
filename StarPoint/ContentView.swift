@@ -11,9 +11,11 @@ struct ContentView: View {
     private let storage = UserDefaultsActiveMatchStorage()
     private let settingsStorage = UserDefaultsMatchSettingsStorage()
 
+    @State private var syncTransport = WatchConnectivitySyncTransport()
     @State private var matchSummary: MatchSummaryDisplay?
     @State private var matchSummaryTitle = "Current Match"
     @State private var completedMatchCount = 0
+    @State private var completedMatchDisplays: [CompletedMatchDisplay] = []
     @State private var settings = MatchSettings.default
 
     var body: some View {
@@ -43,10 +45,19 @@ struct ContentView: View {
                 }
 
                 Section("Match History") {
-                    Label("\(completedMatchCount) saved matches", systemImage: "clock.arrow.circlepath")
-                    Text("Detailed match review will arrive after the Watch flow is stable.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    if completedMatchDisplays.isEmpty {
+                        ContentUnavailableView(
+                            "No Completed Matches",
+                            systemImage: "clock.arrow.circlepath",
+                            description: Text("Completed matches will appear here.")
+                        )
+                    } else {
+                        Label("\(completedMatchCount) saved matches", systemImage: "clock.arrow.circlepath")
+
+                        ForEach(completedMatchDisplays) { match in
+                            CompletedMatchRow(display: match)
+                        }
+                    }
                 }
 
                 Section("Settings") {
@@ -62,16 +73,29 @@ struct ContentView: View {
                         }
                     }
 
-                    Text("Saved locally on this iPhone. Apple Watch keeps using its own local settings until sync exists.")
+                    Text("Saved locally on this iPhone and synced to Apple Watch when available.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("StarPoint")
-            .onAppear(perform: loadLocalMatches)
+            .onAppear {
+                configureSync()
+                loadLocalMatches()
+                syncTransport.activate()
+                syncTransport.sendSettings(settings)
+            }
             .onChange(of: settings) { _, newSettings in
                 settingsStorage.saveMatchSettings(newSettings)
+                syncTransport.sendSettings(newSettings)
             }
+        }
+    }
+
+    private func configureSync() {
+        syncTransport.onCompletedMatchReceived = { match in
+            storage.saveCompletedMatch(match)
+            loadLocalMatches()
         }
     }
 
@@ -80,6 +104,9 @@ struct ContentView: View {
 
         let completedMatches = storage.loadCompletedMatches()
         completedMatchCount = completedMatches.count
+        completedMatchDisplays = completedMatches
+            .reversed()
+            .map { CompletedMatchDisplay(match: $0) }
 
         if let activeMatch = storage.loadActiveMatch() {
             matchSummary = MatchSummaryDisplay(match: activeMatch)
@@ -91,6 +118,42 @@ struct ContentView: View {
             matchSummary = nil
             matchSummaryTitle = "Current Match"
         }
+    }
+}
+
+private struct CompletedMatchRow: View {
+    let display: CompletedMatchDisplay
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(display.teamsText)
+                    .font(.headline)
+                Spacer()
+                Text(display.dateText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            HStack(spacing: 14) {
+                historyMetric(title: "Sets", value: display.setsText)
+                historyMetric(title: "Games", value: display.gamesText)
+                Text(display.scoringModeText)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func historyMetric(title: String, value: String) -> some View {
+        HStack(spacing: 4) {
+            Text(title)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .monospacedDigit()
+        }
+        .font(.caption.weight(.medium))
     }
 }
 

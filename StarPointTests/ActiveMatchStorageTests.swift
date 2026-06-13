@@ -22,10 +22,32 @@ final class ActiveMatchStorageTests: XCTestCase {
         var match = Match.new()
         ScoreEngine.addPoint(to: .teamA, in: &match)
         match.status = .complete
+        let completedMatch = CompletedMatch(match: match)
 
-        storage.saveCompletedMatch(match)
+        storage.saveCompletedMatch(completedMatch)
 
-        XCTAssertEqual(storage.loadCompletedMatches(), [match])
+        XCTAssertEqual(storage.loadCompletedMatches(), [completedMatch])
+    }
+
+    func testUserDefaultsStorageDoesNotDuplicateCompletedMatches() {
+        let defaults = makeDefaults()
+        let storage = UserDefaultsActiveMatchStorage(defaults: defaults)
+        let completedMatch = CompletedMatch(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000010")!,
+            completedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            teamAName: "Blue",
+            teamBName: "Orange",
+            teamASets: 1,
+            teamBSets: 0,
+            teamAGames: 6,
+            teamBGames: 4,
+            scoringMode: .starPoint
+        )
+
+        storage.saveCompletedMatch(completedMatch)
+        storage.saveCompletedMatch(completedMatch)
+
+        XCTAssertEqual(storage.loadCompletedMatches(), [completedMatch])
     }
 
     func testSessionRestoresSavedMatch() {
@@ -64,13 +86,16 @@ final class ActiveMatchStorageTests: XCTestCase {
 
         session.startFreshMatch()
         session.addPoint(to: .teamA)
-        session.endMatch()
+        let completedMatch = session.endMatch()
 
         XCTAssertNil(session.match)
         XCTAssertNil(storage.loadActiveMatch())
         XCTAssertEqual(storage.loadCompletedMatches().count, 1)
-        XCTAssertEqual(storage.loadCompletedMatches().first?.status, .complete)
-        XCTAssertEqual(storage.loadCompletedMatches().first?.teamA.points, 1)
+        XCTAssertEqual(completedMatch, storage.loadCompletedMatches().first)
+        XCTAssertEqual(storage.loadCompletedMatches().first?.teamAName, "Team A")
+        XCTAssertEqual(storage.loadCompletedMatches().first?.teamASets, 0)
+        XCTAssertEqual(storage.loadCompletedMatches().first?.teamAGames, 0)
+        XCTAssertEqual(storage.loadCompletedMatches().first?.scoringMode, .starPoint)
     }
 
     func testSessionEndWithoutHistoryClearsActiveMatchOnly() {
@@ -80,10 +105,11 @@ final class ActiveMatchStorageTests: XCTestCase {
         var session = ActiveMatchSession(storage: storage, settingsStorage: settingsStorage)
 
         session.startFreshMatch()
-        session.endMatch()
+        let completedMatch = session.endMatch()
 
         XCTAssertNil(session.match)
         XCTAssertNil(storage.loadActiveMatch())
+        XCTAssertNil(completedMatch)
         XCTAssertTrue(storage.loadCompletedMatches().isEmpty)
     }
 

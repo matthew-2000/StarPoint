@@ -93,4 +93,30 @@ final class ScoreEngineTests: XCTestCase {
         XCTAssertEqual(summary.gamesText, "0-0")
         XCTAssertEqual(summary.setsText, "0-0")
     }
+
+    func testCompletedMatchDisplayFormatsHistoryRow() {
+        let completedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let completedMatch = CompletedMatch(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+            completedAt: completedAt,
+            teamAName: "Blue",
+            teamBName: "Orange",
+            teamASets: 2,
+            teamBSets: 1,
+            teamAGames: 6,
+            teamBGames: 4,
+            scoringMode: .advantage
+        )
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+
+        let display = CompletedMatchDisplay(match: completedMatch, dateFormatter: formatter)
+
+        XCTAssertEqual(display.dateText, "2027-01-15 08:00")
+        XCTAssertEqual(display.teamsText, "Blue vs Orange")
+        XCTAssertEqual(display.setsText, "2-1")
+        XCTAssertEqual(display.gamesText, "6-4")
+        XCTAssertEqual(display.scoringModeText, "Advantage")
+    }
 }

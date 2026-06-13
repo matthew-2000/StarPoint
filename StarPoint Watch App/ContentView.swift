@@ -8,6 +8,9 @@
 import SwiftUI
 
 struct ContentView: View {
+    private let settingsStorage = UserDefaultsMatchSettingsStorage()
+
+    @State private var syncTransport = WatchConnectivitySyncTransport()
     @State private var session = ActiveMatchSession()
     @State private var isMatchActive = false
     @State private var isMatchActionsShown = false
@@ -18,10 +21,16 @@ struct ContentView: View {
     }
 
     var body: some View {
-        if isMatchActive, let display {
-            activeMatchView(display: display)
-        } else {
-            startView
+        Group {
+            if isMatchActive, let display {
+                activeMatchView(display: display)
+            } else {
+                startView
+            }
+        }
+        .onAppear {
+            configureSync()
+            syncTransport.activate()
         }
     }
 
@@ -80,10 +89,18 @@ struct ContentView: View {
                 session.resetMatch()
             }
             Button("End Match", role: .destructive) {
-                session.endMatch()
+                if let completedMatch = session.endMatch() {
+                    syncTransport.sendCompletedMatch(completedMatch)
+                }
                 isMatchActive = false
             }
             Button("Cancel", role: .cancel) { }
+        }
+    }
+
+    private func configureSync() {
+        syncTransport.onSettingsReceived = { settings in
+            settingsStorage.saveMatchSettings(settings)
         }
     }
 

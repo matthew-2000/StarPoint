@@ -60,19 +60,25 @@ struct ActiveMatchSession {
         storage.clearActiveMatch()
     }
 
-    mutating func endMatch() {
+    mutating func endMatch() -> CompletedMatch? {
         guard var activeMatch = match else {
             storage.clearActiveMatch()
-            return
+            return nil
         }
 
         activeMatch.status = .complete
+        let completedMatch: CompletedMatch?
 
         if !activeMatch.history.isEmpty {
-            storage.saveCompletedMatch(activeMatch)
+            let savedMatch = CompletedMatch(match: activeMatch)
+            storage.saveCompletedMatch(savedMatch)
+            completedMatch = savedMatch
+        } else {
+            completedMatch = nil
         }
 
         match = nil
         storage.clearActiveMatch()
+        return completedMatch
     }
 }

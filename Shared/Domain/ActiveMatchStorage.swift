@@ -4,8 +4,8 @@ protocol ActiveMatchStorage {
     func loadActiveMatch() -> Match?
     func saveActiveMatch(_ match: Match)
     func clearActiveMatch()
-    func loadCompletedMatches() -> [Match]
-    func saveCompletedMatch(_ match: Match)
+    func loadCompletedMatches() -> [CompletedMatch]
+    func saveCompletedMatch(_ match: CompletedMatch)
 }
 
 final class UserDefaultsActiveMatchStorage: ActiveMatchStorage {
@@ -39,15 +39,30 @@ final class UserDefaultsActiveMatchStorage: ActiveMatchStorage {
         defaults.removeObject(forKey: activeMatchKey)
     }
 
-    func loadCompletedMatches() -> [Match] {
+    func loadCompletedMatches() -> [CompletedMatch] {
         guard let data = defaults.data(forKey: completedMatchesKey) else { return [] }
-        return (try? decoder.decode([Match].self, from: data)) ?? []
+
+        if let completedMatches = try? decoder.decode([CompletedMatch].self, from: data) {
+            return completedMatches
+        }
+
+        if let legacyMatches = try? decoder.decode([Match].self, from: data) {
+            let completedMatches = legacyMatches.map { CompletedMatch(match: $0) }
+            saveCompletedMatches(completedMatches)
+            return completedMatches
+        }
+
+        return []
     }
 
-    func saveCompletedMatch(_ match: Match) {
+    func saveCompletedMatch(_ match: CompletedMatch) {
         var matches = loadCompletedMatches()
+        guard !matches.contains(where: { $0.id == match.id }) else { return }
         matches.append(match)
+        saveCompletedMatches(matches)
+    }
 
+    private func saveCompletedMatches(_ matches: [CompletedMatch]) {
         guard let data = try? encoder.encode(matches) else { return }
         defaults.set(data, forKey: completedMatchesKey)
     }

@@ -14,4 +14,12 @@ struct MatchSummaryDisplay: Equatable {
         gamesText = "\(match.teamA.games)-\(match.teamB.games)"
         setsText = "\(match.teamA.sets)-\(match.teamB.sets)"
     }
+
+    init(match: CompletedMatch) {
+        title = "\(match.teamAName) vs \(match.teamBName)"
+        statusText = "Complete - \(match.scoringMode.displayName)"
+        pointsText = "-"
+        gamesText = "\(match.teamAGames)-\(match.teamBGames)"
+        setsText = "\(match.teamASets)-\(match.teamBSets)"
+    }
 }
