@@ -49,6 +49,47 @@ final class ScoreEngineTests: XCTestCase {
         XCTAssertEqual(match.teamB.games, 0)
     }
 
+    func testWinningSetResetsGamesAndAddsSet() {
+        var match = Match.new()
+
+        winGames(6, for: .teamA, in: &match)
+
+        XCTAssertEqual(match.teamA.games, 0)
+        XCTAssertEqual(match.teamB.games, 0)
+        XCTAssertEqual(match.teamA.sets, 1)
+        XCTAssertEqual(match.teamB.sets, 0)
+    }
+
+    func testGoldenPointWinsGameAtFortyAll() {
+        var match = Match.new(scoringMode: .goldenPoint)
+        addPoints(3, to: .teamA, in: &match)
+        addPoints(3, to: .teamB, in: &match)
+
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+
+        XCTAssertEqual(match.teamA.games, 1)
+        XCTAssertEqual(match.teamB.games, 0)
+        XCTAssertEqual(match.teamA.points, 0)
+        XCTAssertEqual(match.teamB.points, 0)
+    }
+
+    func testAdvantageRequiresTwoPointLeadAfterDeuce() {
+        var match = Match.new(scoringMode: .advantage)
+        addPoints(3, to: .teamA, in: &match)
+        addPoints(3, to: .teamB, in: &match)
+
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+
+        XCTAssertEqual(match.teamA.games, 0)
+        XCTAssertEqual(ScoreDisplay(match: match).statusText, "Advantage Team A")
+
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+
+        XCTAssertEqual(match.teamA.games, 1)
+        XCTAssertEqual(match.teamA.points, 0)
+        XCTAssertEqual(match.teamB.points, 0)
+    }
+
     func testResettingMatchKeepsSetupAndClearsScore() {
         var match = Match.new(teamAName: "Left", teamBName: "Right", scoringMode: .goldenPoint)
         ScoreEngine.addPoint(to: .teamA, in: &match)
@@ -71,7 +112,7 @@ final class ScoreEngineTests: XCTestCase {
 
         let display = ScoreDisplay(match: match)
 
-        XCTAssertEqual(display.statusText, "Active - Star Point")
+        XCTAssertEqual(display.statusText, "Star Point")
         XCTAssertEqual(display.teamA.name, "Blue")
         XCTAssertEqual(display.teamA.pointsText, "15")
         XCTAssertEqual(display.teamB.name, "Orange")
@@ -88,7 +129,7 @@ final class ScoreEngineTests: XCTestCase {
         let summary = MatchSummaryDisplay(match: match)
 
         XCTAssertEqual(summary.title, "Blue vs Orange")
-        XCTAssertEqual(summary.statusText, "Active - Star Point")
+        XCTAssertEqual(summary.statusText, "Star Point")
         XCTAssertEqual(summary.pointsText, "15 - 0")
         XCTAssertEqual(summary.gamesText, "0-0")
         XCTAssertEqual(summary.setsText, "0-0")
@@ -118,5 +159,17 @@ final class ScoreEngineTests: XCTestCase {
         XCTAssertEqual(display.setsText, "2-1")
         XCTAssertEqual(display.gamesText, "6-4")
         XCTAssertEqual(display.scoringModeText, "Advantage")
+    }
+
+    private func addPoints(_ count: Int, to team: Team, in match: inout Match) {
+        for _ in 0..<count {
+            ScoreEngine.addPoint(to: team, in: &match)
+        }
+    }
+
+    private func winGames(_ count: Int, for team: Team, in match: inout Match) {
+        for _ in 0..<count {
+            addPoints(4, to: team, in: &match)
+        }
     }
 }

@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import WatchKit
 
 struct ContentView: View {
     private let settingsStorage = UserDefaultsMatchSettingsStorage()
@@ -35,55 +36,46 @@ struct ContentView: View {
     }
 
     private func activeMatchView(display: ScoreDisplay) -> some View {
-        VStack(spacing: 7) {
-            Text(display.statusText)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+        GeometryReader { proxy in
+            let compact = proxy.size.height < 215
+            let panelHeight = max(compact ? 74 : 86, proxy.size.height * (compact ? 0.36 : 0.4))
 
-            HStack(spacing: 8) {
-                pointButton(for: .teamA, display: display.teamA)
-                pointButton(for: .teamB, display: display.teamB)
+            VStack(spacing: compact ? 5 : 7) {
+                statusPill(display.statusText)
+
+                HStack(spacing: 7) {
+                    pointButton(for: .teamA, display: display.teamA, minHeight: panelHeight)
+                    pointButton(for: .teamB, display: display.teamB, minHeight: panelHeight)
+                }
+
+                scoreStrip(display: display)
+
+                HStack(spacing: 7) {
+                    Button {
+                        session.undoLastPoint()
+                        playTapHaptic()
+                    } label: {
+                        Label("Undo", systemImage: "arrow.uturn.backward")
+                            .labelStyle(.titleAndIcon)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .disabled(!display.canUndo)
+
+                    Button {
+                        isMatchActionsShown = true
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .imageScale(.medium)
+                            .frame(width: 36)
+                    }
+                    .accessibilityLabel("Match actions")
+                }
+                .buttonStyle(.bordered)
+                .font(.caption.weight(.semibold))
             }
-
-            VStack(spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    scoreColumn(display.teamA)
-                    Text("-")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    scoreColumn(display.teamB)
-                }
-
-                HStack(spacing: 14) {
-                    scoreLine(title: "Games", value: display.gamesText)
-                    scoreLine(title: "Sets", value: display.setsText)
-                }
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity)
-
-            HStack(spacing: 8) {
-                Button("Undo") {
-                    session.undoLastPoint()
-                }
-                .disabled(!display.canUndo)
-                .frame(maxWidth: .infinity)
-
-                Button {
-                    isMatchActionsShown = true
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .imageScale(.medium)
-                }
-                .accessibilityLabel("Match actions")
-            }
-            .buttonStyle(.bordered)
-            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 9)
+            .padding(.vertical, compact ? 5 : 7)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
         .confirmationDialog("Match actions", isPresented: $isMatchActionsShown) {
             Button("Reset Match", role: .destructive) {
                 session.resetMatch()
@@ -95,6 +87,8 @@ struct ContentView: View {
                 isMatchActive = false
             }
             Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("End saves scored match.")
         }
     }
 
@@ -106,8 +100,13 @@ struct ContentView: View {
 
     private var startView: some View {
         VStack(spacing: 10) {
-            Text("StarPoint")
-                .font(.headline.weight(.semibold))
+            VStack(spacing: 3) {
+                Image(systemName: "tennisball.fill")
+                    .font(.title2)
+                    .foregroundStyle(.green)
+                Text("StarPoint")
+                    .font(.headline.weight(.semibold))
+            }
 
             if session.match != nil {
                 Button {
@@ -152,43 +151,79 @@ struct ContentView: View {
         }
     }
 
-    private func pointButton(for team: Team, display: TeamScoreDisplay) -> some View {
+    private func pointButton(for team: Team, display: TeamScoreDisplay, minHeight: CGFloat) -> some View {
         Button {
             session.addPoint(to: team)
+            playTapHaptic()
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: 7) {
                 Text(display.name)
-                    .font(.caption2.weight(.medium))
+                    .font(.caption2.weight(.semibold))
                     .lineLimit(1)
-                Text("+")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
+                    .minimumScaleFactor(0.65)
+                Text(display.pointsText)
+                    .font(.system(size: 36, weight: .black, design: .rounded))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
+                Image(systemName: "plus.circle.fill")
+                    .font(.caption.weight(.bold))
             }
-            .frame(maxWidth: .infinity, minHeight: 64)
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: minHeight)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(team == .teamA ? Color.blue.gradient : Color.orange.gradient)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .stroke(.white.opacity(0.18), lineWidth: 1)
+            )
         }
-        .buttonStyle(.borderedProminent)
-        .tint(team == .teamA ? .blue : .orange)
+        .buttonStyle(.plain)
         .accessibilityLabel("\(team.displayName) point")
     }
 
-    private func scoreColumn(_ display: TeamScoreDisplay) -> some View {
-        VStack(spacing: 1) {
-            Text(display.name)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+    private func statusPill(_ status: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "sparkle")
+                .font(.caption2.weight(.bold))
+            Text(status)
+                .font(.caption2.weight(.bold))
                 .lineLimit(1)
-            Text(display.pointsText)
-                .font(.system(size: 34, weight: .bold, design: .rounded))
-                .monospacedDigit()
+                .minimumScaleFactor(0.7)
+        }
+        .foregroundStyle(.green)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 3)
+        .background(.green.opacity(0.16), in: Capsule())
+    }
+
+    private func scoreStrip(display: ScoreDisplay) -> some View {
+        HStack(spacing: 8) {
+            scoreBadge(title: "Games", value: display.gamesText)
+            scoreBadge(title: "Sets", value: display.setsText)
         }
         .frame(maxWidth: .infinity)
     }
 
-    private func scoreLine(title: String, value: String) -> some View {
-        HStack(spacing: 3) {
+    private func scoreBadge(title: String, value: String) -> some View {
+        HStack(spacing: 5) {
             Text(title)
+                .foregroundStyle(.secondary)
             Text(value)
+                .fontWeight(.bold)
                 .monospacedDigit()
         }
+        .font(.caption2.weight(.semibold))
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(.secondary.opacity(0.14), in: Capsule())
+    }
+
+    private func playTapHaptic() {
+        WKInterfaceDevice.current().play(.click)
     }
 }
 

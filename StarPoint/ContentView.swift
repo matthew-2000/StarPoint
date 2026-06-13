@@ -22,14 +22,7 @@ struct ContentView: View {
         NavigationStack {
             List {
                 Section {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("StarPoint")
-                            .font(.largeTitle.weight(.bold))
-                        Text("Apple Watch-first padel scoring. Use iPhone for review and setup.")
-                            .font(.body)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 8)
+                    CompanionHeroView()
                 }
 
                 Section(matchSummaryTitle) {
@@ -73,11 +66,12 @@ struct ContentView: View {
                         }
                     }
 
-                    Text("Saved locally on this iPhone and synced to Apple Watch when available.")
+                    Text("Saved locally. Apple Watch uses these settings when sync is available.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
+            .listStyle(.insetGrouped)
             .navigationTitle("StarPoint")
             .onAppear {
                 configureSync()
@@ -118,6 +112,27 @@ struct ContentView: View {
             matchSummary = nil
             matchSummaryTitle = "Current Match"
         }
+    }
+}
+
+private struct CompanionHeroView: View {
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "applewatch")
+                .font(.system(size: 30, weight: .semibold))
+                .foregroundStyle(.green)
+                .frame(width: 54, height: 54)
+                .background(.green.opacity(0.14), in: Circle())
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text("StarPoint")
+                    .font(.largeTitle.weight(.bold))
+                Text("Score points on Apple Watch. Use iPhone for setup and match review.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 8)
     }
 }
 

@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		3BE9D98F2FDD962700E42BF7 /* StarPoint Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 3BE9D98E2FDD962700E42BF7 /* StarPoint Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		3BE9D9A52FDD96DA00E42BF7 /* AGENTS.md in Resources */ = {isa = PBXBuildFile; fileRef = 3BE9D9A42FDD96DA00E42BF7 /* AGENTS.md */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -233,7 +232,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				3BE9D9A52FDD96DA00E42BF7 /* AGENTS.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -8,8 +8,9 @@ struct MatchSummaryDisplay: Equatable {
     var setsText: String
 
     init(match: Match) {
+        let display = ScoreDisplay(match: match)
         title = "\(match.teamAName) vs \(match.teamBName)"
-        statusText = "\(match.status.displayName) - \(match.scoringMode.displayName)"
+        statusText = display.statusText
         pointsText = "\(ScoreEngine.pointText(for: match.teamA)) - \(ScoreEngine.pointText(for: match.teamB))"
         gamesText = "\(match.teamA.games)-\(match.teamB.games)"
         setsText = "\(match.teamA.sets)-\(match.teamB.sets)"

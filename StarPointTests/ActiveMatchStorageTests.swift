@@ -16,6 +16,14 @@ final class ActiveMatchStorageTests: XCTestCase {
         XCTAssertNil(storage.loadActiveMatch())
     }
 
+    func testUserDefaultsStorageIgnoresCorruptedActiveMatch() {
+        let defaults = makeDefaults()
+        let storage = UserDefaultsActiveMatchStorage(defaults: defaults)
+        defaults.set(Data("not-json".utf8), forKey: "activeMatch")
+
+        XCTAssertNil(storage.loadActiveMatch())
+    }
+
     func testUserDefaultsStorageSavesCompletedMatches() {
         let defaults = makeDefaults()
         let storage = UserDefaultsActiveMatchStorage(defaults: defaults)
