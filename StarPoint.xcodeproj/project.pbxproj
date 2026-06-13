@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		3BE9D98F2FDD962700E42BF7 /* StarPoint Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 3BE9D98E2FDD962700E42BF7 /* StarPoint Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		3BE9D9A52FDD96DA00E42BF7 /* AGENTS.md in Resources */ = {isa = PBXBuildFile; fileRef = 3BE9D9A42FDD96DA00E42BF7 /* AGENTS.md */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -37,6 +38,8 @@
 /* Begin PBXFileReference section */
 		3BE9D9812FDD962600E42BF7 /* StarPoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StarPoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3BE9D98E2FDD962700E42BF7 /* StarPoint Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "StarPoint Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		3BE9D9A42FDD96DA00E42BF7 /* AGENTS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = AGENTS.md; sourceTree = "<group>"; };
+		3BE9D9A82FDD9A8A00E42BF7 /* StarPointTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StarPointTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -48,6 +51,16 @@
 		3BE9D9922FDD962700E42BF7 /* StarPoint Watch App */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "StarPoint Watch App";
+			sourceTree = "<group>";
+		};
+		3BE9D9A62FDD9A8A00E42BF7 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		3BE9D9A72FDD9A8A00E42BF7 /* StarPointTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StarPointTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -67,14 +80,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3BE9D9AB2FDD9A8A00E42BF7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		3BE9D9782FDD962600E42BF7 = {
 			isa = PBXGroup;
 			children = (
+				3BE9D9A42FDD96DA00E42BF7 /* AGENTS.md */,
+				3BE9D9A62FDD9A8A00E42BF7 /* Shared */,
 				3BE9D9832FDD962600E42BF7 /* StarPoint */,
 				3BE9D9922FDD962700E42BF7 /* StarPoint Watch App */,
+				3BE9D9A72FDD9A8A00E42BF7 /* StarPointTests */,
 				3BE9D9822FDD962600E42BF7 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -84,6 +107,7 @@
 			children = (
 				3BE9D9812FDD962600E42BF7 /* StarPoint.app */,
 				3BE9D98E2FDD962700E42BF7 /* StarPoint Watch App.app */,
+				3BE9D9A82FDD9A8A00E42BF7 /* StarPointTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -107,6 +131,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				3BE9D9832FDD962600E42BF7 /* StarPoint */,
+				3BE9D9A62FDD9A8A00E42BF7 /* Shared */,
 			);
 			name = StarPoint;
 			packageProductDependencies = (
@@ -129,6 +154,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				3BE9D9922FDD962700E42BF7 /* StarPoint Watch App */,
+				3BE9D9A62FDD9A8A00E42BF7 /* Shared */,
 			);
 			name = "StarPoint Watch App";
 			packageProductDependencies = (
@@ -136,6 +162,29 @@
 			productName = "StarPoint Watch App";
 			productReference = 3BE9D98E2FDD962700E42BF7 /* StarPoint Watch App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		3BE9D9A92FDD9A8A00E42BF7 /* StarPointTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3BE9D9AF2FDD9A8A00E42BF7 /* Build configuration list for PBXNativeTarget "StarPointTests" */;
+			buildPhases = (
+				3BE9D9AA2FDD9A8A00E42BF7 /* Sources */,
+				3BE9D9AB2FDD9A8A00E42BF7 /* Frameworks */,
+				3BE9D9AC2FDD9A8A00E42BF7 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				3BE9D9A62FDD9A8A00E42BF7 /* Shared */,
+				3BE9D9A72FDD9A8A00E42BF7 /* StarPointTests */,
+			);
+			name = StarPointTests;
+			packageProductDependencies = (
+			);
+			productName = StarPointTests;
+			productReference = 3BE9D9A82FDD9A8A00E42BF7 /* StarPointTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
 		};
 /* End PBXNativeTarget section */
 
@@ -151,6 +200,9 @@
 						CreatedOnToolsVersion = 26.3;
 					};
 					3BE9D98D2FDD962700E42BF7 = {
+						CreatedOnToolsVersion = 26.3;
+					};
+					3BE9D9A92FDD9A8A00E42BF7 = {
 						CreatedOnToolsVersion = 26.3;
 					};
 				};
@@ -171,6 +223,7 @@
 			targets = (
 				3BE9D9802FDD962600E42BF7 /* StarPoint */,
 				3BE9D98D2FDD962700E42BF7 /* StarPoint Watch App */,
+				3BE9D9A92FDD9A8A00E42BF7 /* StarPointTests */,
 			);
 		};
 /* End PBXProject section */
@@ -180,10 +233,18 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3BE9D9A52FDD96DA00E42BF7 /* AGENTS.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		3BE9D98C2FDD962700E42BF7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3BE9D9AC2FDD9A8A00E42BF7 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -201,6 +262,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		3BE9D98A2FDD962700E42BF7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3BE9D9AA2FDD9A8A00E42BF7 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -363,7 +431,7 @@
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
-				WATCHOS_DEPLOYMENT_TARGET = 26.2;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Debug;
 		};
@@ -397,7 +465,7 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 4;
 				VALIDATE_PRODUCT = YES;
-				WATCHOS_DEPLOYMENT_TARGET = 26.2;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Release;
 		};
@@ -417,7 +485,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -452,7 +520,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
-				IPHONEOS_DEPLOYMENT_TARGET = 26.2;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -469,6 +537,64 @@
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		3BE9D9AD2FDD9A8A00E42BF7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = W5F66P2G2K;
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.matthew.StarPointTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				WRAPPER_EXTENSION = xctest;
+			};
+			name = Debug;
+		};
+		3BE9D9AE2FDD9A8A00E42BF7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = W5F66P2G2K;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.matthew.StarPointTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+				WRAPPER_EXTENSION = xctest;
 			};
 			name = Release;
 		};
@@ -498,6 +624,15 @@
 			buildConfigurations = (
 				3BE9D9A02FDD962800E42BF7 /* Debug */,
 				3BE9D9A12FDD962800E42BF7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		3BE9D9AF2FDD9A8A00E42BF7 /* Build configuration list for PBXNativeTarget "StarPointTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3BE9D9AD2FDD9A8A00E42BF7 /* Debug */,
+				3BE9D9AE2FDD9A8A00E42BF7 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
