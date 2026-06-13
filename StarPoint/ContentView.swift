@@ -8,29 +8,120 @@
 import SwiftUI
 
 struct ContentView: View {
+    private let storage = UserDefaultsActiveMatchStorage()
+    private let settingsStorage = UserDefaultsMatchSettingsStorage()
+
+    @State private var matchSummary: MatchSummaryDisplay?
+    @State private var matchSummaryTitle = "Current Match"
+    @State private var completedMatchCount = 0
+    @State private var settings = MatchSettings.default
+
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("StarPoint")
-                    .font(.largeTitle.weight(.bold))
-
-                Text("Apple Watch is the main match experience.")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Label("Match setup", systemImage: "person.2")
-                    Label("Scoring preferences", systemImage: "slider.horizontal.3")
-                    Label("Match history", systemImage: "clock.arrow.circlepath")
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("StarPoint")
+                            .font(.largeTitle.weight(.bold))
+                        Text("Apple Watch-first padel scoring. Use iPhone for review and setup.")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.vertical, 8)
                 }
-                .font(.body.weight(.medium))
+
+                Section(matchSummaryTitle) {
+                    if let matchSummary {
+                        MatchSummaryView(summary: matchSummary)
+                    } else {
+                        ContentUnavailableView(
+                            "No Match",
+                            systemImage: "applewatch",
+                            description: Text("Start or finish matches on Apple Watch.")
+                        )
+                    }
+                }
+
+                Section("Match History") {
+                    Label("\(completedMatchCount) saved matches", systemImage: "clock.arrow.circlepath")
+                    Text("Detailed match review will arrive after the Watch flow is stable.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+
+                Section("Settings") {
+                    TextField("Team A", text: $settings.teamAName)
+                        .textInputAutocapitalization(.words)
+                    TextField("Team B", text: $settings.teamBName)
+                        .textInputAutocapitalization(.words)
+
+                    Picker("Scoring", selection: $settings.scoringMode) {
+                        ForEach(ScoringMode.allCases, id: \.self) { mode in
+                            Text(mode.displayName)
+                                .tag(mode)
+                        }
+                    }
+
+                    Text("Saved locally on this iPhone. Apple Watch keeps using its own local settings until sync exists.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("StarPoint")
+            .onAppear(perform: loadLocalMatches)
+            .onChange(of: settings) { _, newSettings in
+                settingsStorage.saveMatchSettings(newSettings)
+            }
+        }
+    }
+
+    private func loadLocalMatches() {
+        settings = settingsStorage.loadMatchSettings()
+
+        let completedMatches = storage.loadCompletedMatches()
+        completedMatchCount = completedMatches.count
+
+        if let activeMatch = storage.loadActiveMatch() {
+            matchSummary = MatchSummaryDisplay(match: activeMatch)
+            matchSummaryTitle = "Current Match"
+        } else if let lastMatch = completedMatches.last {
+            matchSummary = MatchSummaryDisplay(match: lastMatch)
+            matchSummaryTitle = "Last Match"
+        } else {
+            matchSummary = nil
+            matchSummaryTitle = "Current Match"
+        }
+    }
+}
+
+private struct MatchSummaryView: View {
+    let summary: MatchSummaryDisplay
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(summary.title)
+                .font(.headline)
+            Text(summary.statusText)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
 
-                Spacer()
+            HStack(spacing: 16) {
+                scoreMetric(title: "Points", value: summary.pointsText)
+                scoreMetric(title: "Games", value: summary.gamesText)
+                scoreMetric(title: "Sets", value: summary.setsText)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-            .navigationTitle("StarPoint")
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func scoreMetric(title: String, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(value)
+                .font(.body.weight(.semibold))
+                .monospacedDigit()
         }
     }
 }

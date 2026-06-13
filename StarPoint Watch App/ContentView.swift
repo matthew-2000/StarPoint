@@ -8,14 +8,24 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var match = Match.new()
-    @State private var isResetConfirmationShown = false
+    @State private var session = ActiveMatchSession()
+    @State private var isMatchActive = false
+    @State private var isMatchActionsShown = false
+    @State private var isNewMatchConfirmationShown = false
 
-    private var display: ScoreDisplay {
-        ScoreDisplay(match: match)
+    private var display: ScoreDisplay? {
+        session.display
     }
 
     var body: some View {
+        if isMatchActive, let display {
+            activeMatchView(display: display)
+        } else {
+            startView
+        }
+    }
+
+    private func activeMatchView(display: ScoreDisplay) -> some View {
         VStack(spacing: 7) {
             Text(display.statusText)
                 .font(.caption2.weight(.semibold))
@@ -47,28 +57,79 @@ struct ContentView: View {
 
             HStack(spacing: 8) {
                 Button("Undo") {
-                    ScoreEngine.undoLastPoint(in: &match)
+                    session.undoLastPoint()
                 }
                 .disabled(!display.canUndo)
                 .frame(maxWidth: .infinity)
 
                 Button {
-                    isResetConfirmationShown = true
+                    isMatchActionsShown = true
                 } label: {
-                    Image(systemName: "arrow.counterclockwise")
+                    Image(systemName: "ellipsis")
                         .imageScale(.medium)
                 }
-                .tint(.red)
-                .accessibilityLabel("Reset match")
+                .accessibilityLabel("Match actions")
             }
             .buttonStyle(.bordered)
             .font(.caption.weight(.semibold))
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .confirmationDialog("Reset match?", isPresented: $isResetConfirmationShown) {
+        .confirmationDialog("Match actions", isPresented: $isMatchActionsShown) {
             Button("Reset Match", role: .destructive) {
-                ScoreEngine.reset(&match)
+                session.resetMatch()
+            }
+            Button("End Match", role: .destructive) {
+                session.endMatch()
+                isMatchActive = false
+            }
+            Button("Cancel", role: .cancel) { }
+        }
+    }
+
+    private var startView: some View {
+        VStack(spacing: 10) {
+            Text("StarPoint")
+                .font(.headline.weight(.semibold))
+
+            if session.match != nil {
+                Button {
+                    isMatchActive = true
+                } label: {
+                    Text("Resume")
+                        .font(.title3.weight(.bold))
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+
+            if session.match == nil {
+                Button {
+                    session.startFreshMatch()
+                    isMatchActive = true
+                } label: {
+                    Text("New Match")
+                        .font(.title3.weight(.bold))
+                        .frame(maxWidth: .infinity, minHeight: 72)
+                }
+                .buttonStyle(.borderedProminent)
+            } else {
+                Button {
+                    isNewMatchConfirmationShown = true
+                } label: {
+                    Text("New Match")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .confirmationDialog("Start new match?", isPresented: $isNewMatchConfirmationShown) {
+            Button("Start New Match", role: .destructive) {
+                session.startFreshMatch()
+                isMatchActive = true
             }
             Button("Cancel", role: .cancel) { }
         }
@@ -76,7 +137,7 @@ struct ContentView: View {
 
     private func pointButton(for team: Team, display: TeamScoreDisplay) -> some View {
         Button {
-            ScoreEngine.addPoint(to: team, in: &match)
+            session.addPoint(to: team)
         } label: {
             VStack(spacing: 4) {
                 Text(display.name)

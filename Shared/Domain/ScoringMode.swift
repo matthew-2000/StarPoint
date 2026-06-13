@@ -1,6 +1,6 @@
 import Foundation
 
-enum ScoringMode: String, CaseIterable, Codable, Equatable {
+enum ScoringMode: String, CaseIterable, Codable, Equatable, Hashable {
     case starPoint
     case advantage
     case goldenPoint

@@ -80,4 +80,17 @@ final class ScoreEngineTests: XCTestCase {
         XCTAssertEqual(display.setsText, "0-0")
         XCTAssertTrue(display.canUndo)
     }
+
+    func testMatchSummaryDisplayFormatsCompanionSummary() {
+        var match = Match.new(teamAName: "Blue", teamBName: "Orange")
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+
+        let summary = MatchSummaryDisplay(match: match)
+
+        XCTAssertEqual(summary.title, "Blue vs Orange")
+        XCTAssertEqual(summary.statusText, "Active - Star Point")
+        XCTAssertEqual(summary.pointsText, "15 - 0")
+        XCTAssertEqual(summary.gamesText, "0-0")
+        XCTAssertEqual(summary.setsText, "0-0")
+    }
 }

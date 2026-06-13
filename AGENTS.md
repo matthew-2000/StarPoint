@@ -115,16 +115,17 @@ The domain layer should be usable by both the Watch app and the iPhone app.
 
 ## Persistence
 
-The active match must be saved locally.
+The active match is saved locally.
 
-For the first implementation, simple local persistence is enough.
+Current implementation uses Codable + UserDefaults for:
 
-Acceptable options:
+- The active match
+- Completed matches after the user ends a match with score history
+- Local match settings: team names and scoring mode
 
-- Codable + UserDefaults for the active match or 
-- SwiftData if useful
+Keep persistence simple and local until there is a clear product reason to change it.
 
-Do not add CloudKit or backend storage in the MVP.
+Do not add SwiftData, CloudKit, backend storage, or cloud sync in the MVP unless explicitly requested for a later sprint.
 
 ## Sync
 
@@ -138,17 +139,20 @@ Sync between iPhone and Apple Watch can be added later, after the core Watch exp
 
 Build in small increments.
 
-Recommended order:
+Current status:
 
-1. Domain model and score engine
-2. Minimal Watch match screen
-3. Local active match persistence
-4. Basic match lifecycle: new, resume, end
-5. Basic iPhone companion screen
-6. Match history
-7. Settings
-8. Watch/iPhone sync
-9. Polish
+- Domain model and score engine exist
+- Minimal Watch match screen exists
+- Local active match persistence exists
+- Basic match lifecycle exists: start, resume, reset, end
+- Basic iPhone companion exists
+- Local iPhone settings exist for team names and scoring mode
+
+Recommended next order:
+
+1. Minimal completed match history review
+2. Watch/iPhone sync
+3. Polish
 
 Do not build advanced features before the core match flow works well.
 

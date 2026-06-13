@@ -23,7 +23,7 @@ struct TeamScoreDisplay: Equatable {
     var pointsText: String
 }
 
-private extension MatchStatus {
+extension MatchStatus {
     var displayName: String {
         switch self {
         case .active:
