@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3B0DB88B2FDEF6C3006BB7DF /* StarPoint.icon in Resources */ = {isa = PBXBuildFile; fileRef = 3B0DB88A2FDEF6C3006BB7DF /* StarPoint.icon */; };
+		3B0DB88C2FDEF6C3006BB7DF /* StarPoint.icon in Resources */ = {isa = PBXBuildFile; fileRef = 3B0DB88A2FDEF6C3006BB7DF /* StarPoint.icon */; };
+		3B0DB88D2FDEF6C3006BB7DF /* StarPoint.icon in Resources */ = {isa = PBXBuildFile; fileRef = 3B0DB88A2FDEF6C3006BB7DF /* StarPoint.icon */; };
 		3BE9D98F2FDD962700E42BF7 /* StarPoint Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 3BE9D98E2FDD962700E42BF7 /* StarPoint Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -35,6 +38,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		3B0DB88A2FDEF6C3006BB7DF /* StarPoint.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = StarPoint.icon; sourceTree = "<group>"; };
 		3BE9D9812FDD962600E42BF7 /* StarPoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = StarPoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3BE9D98E2FDD962700E42BF7 /* StarPoint Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "StarPoint Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3BE9D9A42FDD96DA00E42BF7 /* AGENTS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = AGENTS.md; sourceTree = "<group>"; };
@@ -92,6 +96,7 @@
 		3BE9D9782FDD962600E42BF7 = {
 			isa = PBXGroup;
 			children = (
+				3B0DB88A2FDEF6C3006BB7DF /* StarPoint.icon */,
 				3BE9D9A42FDD96DA00E42BF7 /* AGENTS.md */,
 				3BE9D9A62FDD9A8A00E42BF7 /* Shared */,
 				3BE9D9832FDD962600E42BF7 /* StarPoint */,
@@ -232,6 +237,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3B0DB88B2FDEF6C3006BB7DF /* StarPoint.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -239,6 +245,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3B0DB88C2FDEF6C3006BB7DF /* StarPoint.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -246,6 +253,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3B0DB88D2FDEF6C3006BB7DF /* StarPoint.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -403,7 +411,7 @@
 		3BE9D99C2FDD962800E42BF7 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = StarPoint;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -436,7 +444,7 @@
 		3BE9D99D2FDD962800E42BF7 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = StarPoint;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -470,8 +478,9 @@
 		3BE9D9A02FDD962800E42BF7 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = StarPoint;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = W5F66P2G2K;
@@ -505,8 +514,9 @@
 		3BE9D9A12FDD962800E42BF7 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = StarPoint;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = W5F66P2G2K;

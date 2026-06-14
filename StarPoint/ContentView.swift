@@ -23,6 +23,7 @@ struct ContentView: View {
             List {
                 Section {
                     CompanionHeroView()
+                        .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
                 }
 
                 Section(matchSummaryTitle) {
@@ -117,22 +118,42 @@ struct ContentView: View {
 
 private struct CompanionHeroView: View {
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "applewatch")
-                .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(.green)
-                .frame(width: 54, height: 54)
-                .background(.green.opacity(0.14), in: Circle())
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 14) {
+                Image(systemName: "applewatch")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.green)
+                    .frame(width: 52, height: 52)
+                    .background(.green.opacity(0.12), in: Circle())
 
-            VStack(alignment: .leading, spacing: 5) {
-                Text("StarPoint")
-                    .font(.largeTitle.weight(.bold))
-                Text("Score points on Apple Watch. Use iPhone for setup and match review.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("StarPoint")
+                        .font(.title.weight(.bold))
+                    Text("Padel scoring from your wrist.")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Text("Score fast on Apple Watch. Use iPhone for setup and match review.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 10) {
+                heroBadge("Watch-first", systemImage: "applewatch")
+                heroBadge("Local", systemImage: "lock.fill")
             }
         }
         .padding(.vertical, 8)
+    }
+
+    private func heroBadge(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.green)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.green.opacity(0.10), in: Capsule())
     }
 }
 

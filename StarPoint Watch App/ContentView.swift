@@ -38,43 +38,48 @@ struct ContentView: View {
     private func activeMatchView(display: ScoreDisplay) -> some View {
         GeometryReader { proxy in
             let compact = proxy.size.height < 215
-            let panelHeight = max(compact ? 74 : 86, proxy.size.height * (compact ? 0.36 : 0.4))
+            let spacing: CGFloat = compact ? 4 : 5
+            let verticalPadding: CGFloat = compact ? 4 : 6
+            let fixedHeight: CGFloat = 24 + 28 + 38 + spacing * 3 + verticalPadding * 2
+            let panelHeight = min(max(proxy.size.height - fixedHeight, compact ? 68 : 76), compact ? 84 : 94)
 
-            VStack(spacing: compact ? 5 : 7) {
-                statusPill(display.statusText)
+            VStack(spacing: spacing) {
 
-                HStack(spacing: 7) {
-                    pointButton(for: .teamA, display: display.teamA, minHeight: panelHeight)
-                    pointButton(for: .teamB, display: display.teamB, minHeight: panelHeight)
+                HStack(spacing: 5) {
+                    pointButton(for: .teamA, display: display.teamA, height: panelHeight)
+                    pointButton(for: .teamB, display: display.teamB, height: panelHeight)
                 }
 
                 scoreStrip(display: display)
 
-                HStack(spacing: 7) {
-                    Button {
+                HStack(spacing: 6) {
+                    matchActionButton(
+                        title: "Undo",
+                        systemImage: "arrow.uturn.backward",
+                        isEnabled: display.canUndo
+                    ) {
                         session.undoLastPoint()
                         playTapHaptic()
-                    } label: {
-                        Label("Undo", systemImage: "arrow.uturn.backward")
-                            .labelStyle(.titleAndIcon)
-                            .frame(maxWidth: .infinity)
                     }
-                    .disabled(!display.canUndo)
 
                     Button {
                         isMatchActionsShown = true
                     } label: {
                         Image(systemName: "ellipsis")
-                            .imageScale(.medium)
-                            .frame(width: 36)
+                            .font(.body.weight(.bold))
+                            .frame(maxWidth: .infinity, minHeight: 38)
+                            .background(.secondary.opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .stroke(.white.opacity(0.08), lineWidth: 1)
+                            )
                     }
+                    .buttonStyle(.plain)
                     .accessibilityLabel("Match actions")
                 }
-                .buttonStyle(.bordered)
-                .font(.caption.weight(.semibold))
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, compact ? 5 : 7)
+            .padding(.horizontal, 0)
+            .padding(.vertical, 0)
         }
         .confirmationDialog("Match actions", isPresented: $isMatchActionsShown) {
             Button("Reset Match", role: .destructive) {
@@ -99,13 +104,13 @@ struct ContentView: View {
     }
 
     private var startView: some View {
-        VStack(spacing: 10) {
-            VStack(spacing: 3) {
-                Image(systemName: "tennisball.fill")
-                    .font(.title2)
+        VStack(spacing: 12) {
+            VStack(spacing: 5) {
+                Image(systemName: "applewatch")
+                    .font(.title2.weight(.semibold))
                     .foregroundStyle(.green)
                 Text("StarPoint")
-                    .font(.headline.weight(.semibold))
+                    .font(.headline.weight(.bold))
             }
 
             if session.match != nil {
@@ -114,7 +119,7 @@ struct ContentView: View {
                 } label: {
                     Text("Resume")
                         .font(.title3.weight(.bold))
-                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .frame(maxWidth: .infinity, minHeight: 62)
                 }
                 .buttonStyle(.borderedProminent)
             }
@@ -126,7 +131,7 @@ struct ContentView: View {
                 } label: {
                     Text("New Match")
                         .font(.title3.weight(.bold))
-                        .frame(maxWidth: .infinity, minHeight: 72)
+                        .frame(maxWidth: .infinity, minHeight: 70)
                 }
                 .buttonStyle(.borderedProminent)
             } else {
@@ -151,38 +156,54 @@ struct ContentView: View {
         }
     }
 
-    private func pointButton(for team: Team, display: TeamScoreDisplay, minHeight: CGFloat) -> some View {
+    private func pointButton(for team: Team, display: TeamScoreDisplay, height: CGFloat) -> some View {
         Button {
             session.addPoint(to: team)
             playTapHaptic()
         } label: {
-            VStack(spacing: 7) {
+            VStack(spacing: 2) {
                 Text(display.name)
                     .font(.caption2.weight(.semibold))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.65)
+                    .minimumScaleFactor(0.6)
+
                 Text(display.pointsText)
-                    .font(.system(size: 36, weight: .black, design: .rounded))
+                    .font(.system(size: 38, weight: .black, design: .rounded))
                     .monospacedDigit()
                     .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-                Image(systemName: "plus.circle.fill")
-                    .font(.caption.weight(.bold))
+                    .minimumScaleFactor(0.5)
             }
             .foregroundStyle(.white)
-            .frame(maxWidth: .infinity, minHeight: minHeight)
-            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, minHeight: height)
             .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(team == .teamA ? Color.blue.gradient : Color.orange.gradient)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .stroke(.white.opacity(0.18), lineWidth: 1)
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(team == .teamA ? Color.blue : Color.orange)
             )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(team.displayName) point")
+    }
+
+    private func matchActionButton(
+        title: String,
+        systemImage: String,
+        isEnabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.weight(.bold))
+                .labelStyle(.titleAndIcon)
+                .frame(maxWidth: .infinity, minHeight: 38)
+                .background(.secondary.opacity(0.18), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(.white.opacity(0.08), lineWidth: 1)
+                )
+                .opacity(isEnabled ? 1 : 0.45)
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
     }
 
     private func statusPill(_ status: String) -> some View {
@@ -194,18 +215,20 @@ struct ContentView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
         }
-        .foregroundStyle(.green)
+        .foregroundStyle(.mint)
         .padding(.horizontal, 9)
         .padding(.vertical, 3)
+        .frame(height: 24)
         .background(.green.opacity(0.16), in: Capsule())
     }
 
     private func scoreStrip(display: ScoreDisplay) -> some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 5) {
             scoreBadge(title: "Games", value: display.gamesText)
             scoreBadge(title: "Sets", value: display.setsText)
         }
         .frame(maxWidth: .infinity)
+        .frame(height: 28)
     }
 
     private func scoreBadge(title: String, value: String) -> some View {
@@ -219,7 +242,7 @@ struct ContentView: View {
         .font(.caption2.weight(.semibold))
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
-        .background(.secondary.opacity(0.14), in: Capsule())
+        .background(.secondary.opacity(0.16), in: Capsule())
     }
 
     private func playTapHaptic() {
