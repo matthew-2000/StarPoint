@@ -34,6 +34,17 @@ final class ActiveMatchStorageTests: XCTestCase {
         XCTAssertFalse(fileExists("activeMatch.json", in: store.directoryURL))
     }
 
+    func testLocalStoreIgnoresAndRemovesCompletedActiveMatch() {
+        let store = makeStore()
+        var match = Match.new()
+        match.status = .complete
+
+        store.saveActiveMatch(match)
+
+        XCTAssertNil(store.loadActiveMatch())
+        XCTAssertFalse(fileExists("activeMatch.json", in: store.directoryURL))
+    }
+
     func testLocalStoreSavesCompletedMatches() {
         let store = makeStore()
         var match = Match.new()
@@ -66,6 +77,27 @@ final class ActiveMatchStorageTests: XCTestCase {
         XCTAssertEqual(store.loadCompletedMatches(), [completedMatch])
     }
 
+    func testLocalStoreClearsCompletedMatches() {
+        let store = makeStore()
+        let completedMatch = CompletedMatch(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000013")!,
+            completedAt: Date(timeIntervalSince1970: 1_800_000_000),
+            teamAName: "Blue",
+            teamBName: "Orange",
+            teamASets: 1,
+            teamBSets: 0,
+            teamAGames: 6,
+            teamBGames: 4,
+            scoringMode: .starPoint
+        )
+
+        store.saveCompletedMatch(completedMatch)
+        store.clearCompletedMatches()
+
+        XCTAssertTrue(store.loadCompletedMatches().isEmpty)
+        XCTAssertFalse(fileExists("completedMatches.json", in: store.directoryURL))
+    }
+
     func testLocalStoreRecoversFromCorruptedCompletedMatchesAndCanSaveAgain() {
         let store = makeStore()
         writeCorruptedJSON(named: "completedMatches.json", in: store.directoryURL)
@@ -82,6 +114,7 @@ final class ActiveMatchStorageTests: XCTestCase {
         )
 
         XCTAssertTrue(store.loadCompletedMatches().isEmpty)
+        XCTAssertFalse(fileExists("completedMatches.json", in: store.directoryURL))
 
         store.saveCompletedMatch(completedMatch)
 
@@ -110,6 +143,18 @@ final class ActiveMatchStorageTests: XCTestCase {
 
         XCTAssertNil(session.match)
         XCTAssertNil(ActiveMatchSession(storage: store, settingsStorage: store).match)
+    }
+
+    func testClearActiveMatchRemovesLegacyActiveMatch() throws {
+        let defaults = makeDefaults()
+        let match = Match.new()
+        defaults.set(try JSONEncoder().encode(match), forKey: "activeMatch")
+        let store = makeStore(legacyDefaults: defaults)
+
+        store.clearActiveMatch()
+
+        XCTAssertNil(defaults.data(forKey: "activeMatch"))
+        XCTAssertNil(store.loadActiveMatch())
     }
 
     func testSessionEndSavesCompletedMatchWhenMatchHasHistory() {
@@ -141,6 +186,31 @@ final class ActiveMatchStorageTests: XCTestCase {
         XCTAssertNil(store.loadActiveMatch())
         XCTAssertNil(completedMatch)
         XCTAssertTrue(store.loadCompletedMatches().isEmpty)
+    }
+
+    func testSessionResetKeepsActiveMatchSetupAndPersistsClearedScore() {
+        let store = makeStore()
+        store.saveMatchSettings(
+            MatchSettings(
+                teamAPlayers: TeamPlayers(playerOneName: "Alice", playerTwoName: "Bob"),
+                teamBPlayers: TeamPlayers(playerOneName: "Carol", playerTwoName: "Dana"),
+                scoringMode: .advantage
+            )
+        )
+        var session = ActiveMatchSession(storage: store, settingsStorage: store)
+
+        session.startFreshMatch()
+        session.addPoint(to: .teamA)
+        session.addPoint(to: .teamB)
+        session.resetMatch()
+
+        XCTAssertEqual(session.match?.teamAName, "Alice / Bob")
+        XCTAssertEqual(session.match?.teamBName, "Carol / Dana")
+        XCTAssertEqual(session.match?.scoringMode, .advantage)
+        XCTAssertEqual(session.match?.teamA, TeamScore())
+        XCTAssertEqual(session.match?.teamB, TeamScore())
+        XCTAssertTrue(session.match?.history.isEmpty == true)
+        XCTAssertEqual(store.loadActiveMatch(), session.match)
     }
 
     func testMatchSettingsStorageDefaultsToStarPoint() {
@@ -251,6 +321,18 @@ final class ActiveMatchStorageTests: XCTestCase {
         XCTAssertNil(defaults.data(forKey: "activeMatch"))
     }
 
+    func testLocalStoreDropsLegacyCompletedActiveMatch() throws {
+        let defaults = makeDefaults()
+        var match = Match.new()
+        match.status = .complete
+        defaults.set(try JSONEncoder().encode(match), forKey: "activeMatch")
+        let store = makeStore(legacyDefaults: defaults)
+
+        XCTAssertNil(store.loadActiveMatch())
+        XCTAssertNil(defaults.data(forKey: "activeMatch"))
+        XCTAssertFalse(fileExists("activeMatch.json", in: store.directoryURL))
+    }
+
     func testLocalStoreMigratesLegacyUserDefaultsCompletedMatches() throws {
         let defaults = makeDefaults()
         let completedMatch = CompletedMatch(
@@ -270,6 +352,16 @@ final class ActiveMatchStorageTests: XCTestCase {
         XCTAssertEqual(store.loadCompletedMatches(), [completedMatch])
         XCTAssertTrue(fileExists("completedMatches.json", in: store.directoryURL))
         XCTAssertNil(defaults.data(forKey: "completedMatches"))
+    }
+
+    func testLocalStoreDropsCorruptedLegacyCompletedMatches() {
+        let defaults = makeDefaults()
+        defaults.set(Data("not-json".utf8), forKey: "completedMatches")
+        let store = makeStore(legacyDefaults: defaults)
+
+        XCTAssertTrue(store.loadCompletedMatches().isEmpty)
+        XCTAssertNil(defaults.data(forKey: "completedMatches"))
+        XCTAssertFalse(fileExists("completedMatches.json", in: store.directoryURL))
     }
 
     func testLocalStoreMigratesLegacyUserDefaultsSettings() throws {

@@ -6,6 +6,7 @@ protocol ActiveMatchStorage {
     func clearActiveMatch()
     func loadCompletedMatches() -> [CompletedMatch]
     func saveCompletedMatch(_ match: CompletedMatch)
+    func clearCompletedMatches()
 }
 
 final class LocalMatchStore: ActiveMatchStorage, MatchSettingsStorage {
@@ -61,6 +62,7 @@ final class LocalMatchStore: ActiveMatchStorage, MatchSettingsStorage {
 
     func clearActiveMatch() {
         removeFile(.activeMatch)
+        legacyDefaults?.removeObject(forKey: LegacyKey.activeMatch)
     }
 
     func loadCompletedMatches() -> [CompletedMatch] {
@@ -79,6 +81,11 @@ final class LocalMatchStore: ActiveMatchStorage, MatchSettingsStorage {
         guard !matches.contains(where: { $0.id == match.id }) else { return }
         matches.append(match)
         saveCompletedMatches(matches)
+    }
+
+    func clearCompletedMatches() {
+        removeFile(.completedMatches)
+        legacyDefaults?.removeObject(forKey: LegacyKey.completedMatches)
     }
 
     private func saveCompletedMatches(_ matches: [CompletedMatch]) {

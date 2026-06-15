@@ -235,6 +235,56 @@ final class ScoreEngineTests: XCTestCase {
         XCTAssertEqual(display.scoringModeText, "Advantage")
     }
 
+    func testMatchDetailDisplayFormatsCompletedMatchDetail() {
+        let completedAt = Date(timeIntervalSince1970: 1_800_000_000)
+        let completedMatch = CompletedMatch(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
+            completedAt: completedAt,
+            teamAName: "Alice / Bob",
+            teamBName: "Carol / Dana",
+            teamAPlayers: TeamPlayers(playerOneName: "Alice", playerTwoName: "Bob"),
+            teamBPlayers: TeamPlayers(playerOneName: "Carol", playerTwoName: "Dana"),
+            teamASets: 2,
+            teamBSets: 0,
+            teamAGames: 6,
+            teamBGames: 2,
+            scoringMode: .goldenPoint
+        )
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+
+        let display = MatchDetailDisplay(match: completedMatch, dateFormatter: formatter)
+
+        XCTAssertEqual(display.title, "Alice / Bob vs Carol / Dana")
+        XCTAssertEqual(display.dateText, "2027-01-15 08:00")
+        XCTAssertEqual(display.winnerText, "Alice / Bob")
+        XCTAssertEqual(display.finalScoreText, "2-0")
+        XCTAssertEqual(display.setsText, "2-0")
+        XCTAssertEqual(display.gamesText, "6-2")
+        XCTAssertEqual(display.scoringModeText, "Golden Point")
+        XCTAssertEqual(display.teamAText, "Alice / Bob")
+        XCTAssertEqual(display.teamBText, "Carol / Dana")
+        XCTAssertEqual(display.teamAPlayersText, "Alice / Bob")
+        XCTAssertEqual(display.teamBPlayersText, "Carol / Dana")
+    }
+
+    func testMatchDetailDisplayFallsBackToGamesWinnerWhenSetsAreTied() {
+        let completedMatch = CompletedMatch(
+            teamAName: "Blue",
+            teamBName: "Orange",
+            teamASets: 0,
+            teamBSets: 0,
+            teamAGames: 3,
+            teamBGames: 5,
+            scoringMode: .starPoint
+        )
+
+        let display = MatchDetailDisplay(match: completedMatch)
+
+        XCTAssertEqual(display.winnerText, "Orange")
+    }
+
     func testCompletedMatchStoresPlayerNamesFromMatch() {
         let match = Match.new(
             scoringMode: .goldenPoint,
