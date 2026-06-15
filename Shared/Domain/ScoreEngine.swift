@@ -1,6 +1,14 @@
 import Foundation
 
 enum ScoreEngine {
+    enum GamePointState: Equatable {
+        case regular
+        case deuce
+        case advantage(Team)
+        case secondAdvantage(Team)
+        case starPoint
+    }
+
     static func addPoint(to team: Team, in match: inout Match) {
         guard match.status == .active else { return }
 
@@ -52,6 +60,33 @@ enum ScoreEngine {
         }
     }
 
+    static func gamePointState(for match: Match) -> GamePointState {
+        let teamAPoints = match.teamA.points
+        let teamBPoints = match.teamB.points
+
+        guard teamAPoints >= 3, teamBPoints >= 3 else { return .regular }
+
+        switch match.scoringMode {
+        case .goldenPoint:
+            return teamAPoints == teamBPoints ? .starPoint : .regular
+        case .advantage:
+            if teamAPoints == teamBPoints {
+                return .deuce
+            }
+
+            return .advantage(teamAPoints > teamBPoints ? .teamA : .teamB)
+        case .starPoint:
+            if teamAPoints == teamBPoints {
+                return teamAPoints >= 5 ? .starPoint : .deuce
+            }
+
+            let leadingTeam: Team = teamAPoints > teamBPoints ? .teamA : .teamB
+            let leaderPoints = max(teamAPoints, teamBPoints)
+
+            return leaderPoints >= 5 ? .secondAdvantage(leadingTeam) : .advantage(leadingTeam)
+        }
+    }
+
     private static func resolveGameIfNeeded(for team: Team, in match: inout Match) {
         let winnerPoints = score(for: team, in: match).points
         let loserPoints = score(for: team.opponent, in: match).points
@@ -75,9 +110,25 @@ enum ScoreEngine {
         switch scoringMode {
         case .advantage:
             winnerPoints >= 4 && winnerPoints - loserPoints >= 2
-        case .starPoint, .goldenPoint:
+        case .goldenPoint:
             winnerPoints >= 4
+        case .starPoint:
+            didWinStarPointGame(winnerPoints: winnerPoints, loserPoints: loserPoints)
         }
+    }
+
+    private static func didWinStarPointGame(winnerPoints: Int, loserPoints: Int) -> Bool {
+        guard winnerPoints >= 4 else { return false }
+
+        if loserPoints <= 2 {
+            return true
+        }
+
+        if winnerPoints - loserPoints >= 2 {
+            return true
+        }
+
+        return winnerPoints >= 6 && loserPoints >= 5
     }
 
     private static func awardGame(to team: Team, in match: inout Match) {

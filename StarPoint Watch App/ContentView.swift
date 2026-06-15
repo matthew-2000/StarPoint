@@ -49,22 +49,6 @@ struct ContentView: View {
             let panelHeight = min(max(proxy.size.height - fixedHeight, compact ? 62 : 76), compact ? 78 : 94)
 
             VStack(spacing: spacing) {
-                HStack(spacing: 6) {
-                    statusPill(display.statusText)
-
-                    Spacer(minLength: 4)
-
-                    Text("Sets \(display.setsText)")
-                        .font(.caption2.weight(.bold))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .foregroundStyle(.secondary)
-                }
-                .frame(height: statusHeight)
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("Match status")
-                .accessibilityValue("\(display.statusText), sets \(display.setsText)")
 
                 HStack(spacing: 5) {
                     pointButton(for: .teamA, display: display.teamA, height: panelHeight, isCompact: compact)

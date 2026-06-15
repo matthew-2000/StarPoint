@@ -23,22 +23,43 @@ struct ScoreDisplay: Equatable {
         }
 
         switch match.scoringMode {
-        case .starPoint, .goldenPoint:
-            return match.scoringMode.displayName
-        case .advantage:
-            if match.teamA.points >= 3, match.teamB.points >= 3 {
-                if match.teamA.points == match.teamB.points {
-                    return "Deuce"
-                }
-
-                if match.teamA.points > match.teamB.points {
-                    return "Advantage \(match.teamAName)"
-                }
-
-                return "Advantage \(match.teamBName)"
+        case .starPoint:
+            switch ScoreEngine.gamePointState(for: match) {
+            case .regular:
+                return match.scoringMode.displayName
+            case .deuce:
+                return "Deuce"
+            case let .advantage(team):
+                return "Advantage \(name(for: team, in: match))"
+            case let .secondAdvantage(team):
+                return "Second Advantage \(name(for: team, in: match))"
+            case .starPoint:
+                return "Star Point"
             }
-
+        case .advantage:
+            switch ScoreEngine.gamePointState(for: match) {
+            case .regular:
+                return match.scoringMode.displayName
+            case .deuce:
+                return "Deuce"
+            case let .advantage(team):
+                return "Advantage \(name(for: team, in: match))"
+            case let .secondAdvantage(team):
+                return "Advantage \(name(for: team, in: match))"
+            case .starPoint:
+                return match.scoringMode.displayName
+            }
+        case .goldenPoint:
             return match.scoringMode.displayName
+        }
+    }
+
+    private static func name(for team: Team, in match: Match) -> String {
+        switch team {
+        case .teamA:
+            match.teamAName
+        case .teamB:
+            match.teamBName
         }
     }
 }

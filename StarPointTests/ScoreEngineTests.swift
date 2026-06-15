@@ -141,6 +141,85 @@ final class ScoreEngineTests: XCTestCase {
         XCTAssertEqual(match.teamB.points, 0)
     }
 
+    func testScoringModeDisplayNamesAreClear() {
+        XCTAssertEqual(ScoringMode.starPoint.displayName, "Star Point")
+        XCTAssertEqual(ScoringMode.advantage.displayName, "Advantage")
+        XCTAssertEqual(ScoringMode.goldenPoint.displayName, "Golden Point")
+    }
+
+    func testStarPointIsNotGoldenPointAtFortyAll() {
+        var starPointMatch = Match.new(scoringMode: .starPoint)
+        addPoints(3, to: .teamA, in: &starPointMatch)
+        addPoints(3, to: .teamB, in: &starPointMatch)
+
+        ScoreEngine.addPoint(to: .teamA, in: &starPointMatch)
+
+        XCTAssertEqual(starPointMatch.teamA.games, 0)
+        XCTAssertEqual(starPointMatch.teamA.points, 4)
+        XCTAssertEqual(starPointMatch.teamB.points, 3)
+        XCTAssertEqual(ScoreDisplay(match: starPointMatch).statusText, "Advantage Team A")
+
+        var goldenPointMatch = Match.new(scoringMode: .goldenPoint)
+        addPoints(3, to: .teamA, in: &goldenPointMatch)
+        addPoints(3, to: .teamB, in: &goldenPointMatch)
+
+        ScoreEngine.addPoint(to: .teamA, in: &goldenPointMatch)
+
+        XCTAssertEqual(goldenPointMatch.teamA.games, 1)
+        XCTAssertEqual(goldenPointMatch.teamA.points, 0)
+        XCTAssertEqual(goldenPointMatch.teamB.points, 0)
+    }
+
+    func testStarPointUsesTwoAdvantagesThenNextPointWins() {
+        var match = Match.new(scoringMode: .starPoint)
+        addPoints(3, to: .teamA, in: &match)
+        addPoints(3, to: .teamB, in: &match)
+
+        XCTAssertEqual(ScoreDisplay(match: match).statusText, "Deuce")
+
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+        XCTAssertEqual(match.teamA.games, 0)
+        XCTAssertEqual(ScoreDisplay(match: match).statusText, "Advantage Team A")
+
+        ScoreEngine.addPoint(to: .teamB, in: &match)
+        XCTAssertEqual(match.teamA.games, 0)
+        XCTAssertEqual(ScoreDisplay(match: match).statusText, "Deuce")
+
+        ScoreEngine.addPoint(to: .teamB, in: &match)
+        XCTAssertEqual(match.teamB.games, 0)
+        XCTAssertEqual(ScoreDisplay(match: match).statusText, "Second Advantage Team B")
+
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+        XCTAssertEqual(match.teamA.games, 0)
+        XCTAssertEqual(match.teamB.games, 0)
+        XCTAssertEqual(ScoreDisplay(match: match).statusText, "Star Point")
+
+        ScoreEngine.addPoint(to: .teamB, in: &match)
+        XCTAssertEqual(match.teamA.games, 0)
+        XCTAssertEqual(match.teamB.games, 1)
+        XCTAssertEqual(match.teamA.points, 0)
+        XCTAssertEqual(match.teamB.points, 0)
+    }
+
+    func testStarPointSecondAdvantageCanWinGame() {
+        var match = Match.new(scoringMode: .starPoint)
+        addPoints(3, to: .teamA, in: &match)
+        addPoints(3, to: .teamB, in: &match)
+
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+        ScoreEngine.addPoint(to: .teamB, in: &match)
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+
+        XCTAssertEqual(ScoreDisplay(match: match).statusText, "Second Advantage Team A")
+
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+
+        XCTAssertEqual(match.teamA.games, 1)
+        XCTAssertEqual(match.teamB.games, 0)
+        XCTAssertEqual(match.teamA.points, 0)
+        XCTAssertEqual(match.teamB.points, 0)
+    }
+
     func testAdvantageRequiresTwoPointLeadAfterDeuce() {
         var match = Match.new(scoringMode: .advantage)
         addPoints(3, to: .teamA, in: &match)
@@ -154,6 +233,44 @@ final class ScoreEngineTests: XCTestCase {
         ScoreEngine.addPoint(to: .teamA, in: &match)
 
         XCTAssertEqual(match.teamA.games, 1)
+        XCTAssertEqual(match.teamA.points, 0)
+        XCTAssertEqual(match.teamB.points, 0)
+    }
+
+    func testAdvantageCanContinueBeyondTwoDeuces() {
+        var match = Match.new(scoringMode: .advantage)
+        addPoints(3, to: .teamA, in: &match)
+        addPoints(3, to: .teamB, in: &match)
+
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+        ScoreEngine.addPoint(to: .teamB, in: &match)
+        XCTAssertEqual(match.teamA.games, 0)
+        XCTAssertEqual(match.teamB.games, 0)
+        XCTAssertEqual(match.teamA.points, 4)
+        XCTAssertEqual(match.teamB.points, 4)
+        XCTAssertEqual(ScoreDisplay(match: match).statusText, "Deuce")
+
+        ScoreEngine.addPoint(to: .teamB, in: &match)
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+        XCTAssertEqual(match.teamA.games, 0)
+        XCTAssertEqual(match.teamB.games, 0)
+        XCTAssertEqual(match.teamA.points, 5)
+        XCTAssertEqual(match.teamB.points, 5)
+        XCTAssertEqual(ScoreDisplay(match: match).statusText, "Deuce")
+
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+        ScoreEngine.addPoint(to: .teamB, in: &match)
+        XCTAssertEqual(match.teamA.games, 0)
+        XCTAssertEqual(match.teamB.games, 0)
+        XCTAssertEqual(match.teamA.points, 6)
+        XCTAssertEqual(match.teamB.points, 6)
+        XCTAssertEqual(ScoreDisplay(match: match).statusText, "Deuce")
+
+        ScoreEngine.addPoint(to: .teamB, in: &match)
+        ScoreEngine.addPoint(to: .teamB, in: &match)
+
+        XCTAssertEqual(match.teamA.games, 0)
+        XCTAssertEqual(match.teamB.games, 1)
         XCTAssertEqual(match.teamA.points, 0)
         XCTAssertEqual(match.teamB.points, 0)
     }
