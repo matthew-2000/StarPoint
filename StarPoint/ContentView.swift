@@ -8,8 +8,8 @@
 import SwiftUI
 
 struct ContentView: View {
-    private let storage = UserDefaultsActiveMatchStorage()
-    private let settingsStorage = UserDefaultsMatchSettingsStorage()
+    private let storage = LocalMatchStore.shared
+    private let settingsStorage = LocalMatchStore.shared
 
     @State private var syncTransport = WatchConnectivitySyncTransport()
     @State private var matchSummary: MatchSummaryDisplay?
@@ -54,11 +54,20 @@ struct ContentView: View {
                     }
                 }
 
-                Section("Settings") {
-                    TextField("Team A", text: $settings.teamAName)
-                        .textInputAutocapitalization(.words)
-                    TextField("Team B", text: $settings.teamBName)
-                        .textInputAutocapitalization(.words)
+                Section("Match Setup") {
+                    TeamPlayersEditor(
+                        title: "Team A",
+                        players: $settings.teamAPlayers,
+                        firstPrompt: "Player A1",
+                        secondPrompt: "Player A2"
+                    )
+
+                    TeamPlayersEditor(
+                        title: "Team B",
+                        players: $settings.teamBPlayers,
+                        firstPrompt: "Player B1",
+                        secondPrompt: "Player B2"
+                    )
 
                     Picker("Scoring", selection: $settings.scoringMode) {
                         ForEach(ScoringMode.allCases, id: \.self) { mode in
@@ -67,7 +76,7 @@ struct ContentView: View {
                         }
                     }
 
-                    Text("Saved locally. Apple Watch uses these settings when sync is available.")
+                    Text("Empty names use Team A and Team B. Saved locally and sent to Apple Watch when available.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -116,6 +125,26 @@ struct ContentView: View {
     }
 }
 
+private struct TeamPlayersEditor: View {
+    let title: String
+    @Binding var players: TeamPlayers
+    let firstPrompt: String
+    let secondPrompt: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            TextField(firstPrompt, text: $players.playerOneName)
+                .textInputAutocapitalization(.words)
+            TextField(secondPrompt, text: $players.playerTwoName)
+                .textInputAutocapitalization(.words)
+        }
+    }
+}
+
 private struct CompanionHeroView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -138,22 +167,8 @@ private struct CompanionHeroView: View {
             Text("Score fast on Apple Watch. Use iPhone for setup and match review.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-
-            HStack(spacing: 10) {
-                heroBadge("Watch-first", systemImage: "applewatch")
-                heroBadge("Local", systemImage: "lock.fill")
-            }
         }
         .padding(.vertical, 8)
-    }
-
-    private func heroBadge(_ title: String, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.green)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(.green.opacity(0.10), in: Capsule())
     }
 }
 

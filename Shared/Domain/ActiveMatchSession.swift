@@ -6,8 +6,8 @@ struct ActiveMatchSession {
     private(set) var match: Match?
 
     init(
-        storage: any ActiveMatchStorage = UserDefaultsActiveMatchStorage(),
-        settingsStorage: any MatchSettingsStorage = UserDefaultsMatchSettingsStorage()
+        storage: any ActiveMatchStorage = LocalMatchStore.shared,
+        settingsStorage: any MatchSettingsStorage = LocalMatchStore.shared
     ) {
         self.storage = storage
         self.settingsStorage = settingsStorage
@@ -24,7 +24,9 @@ struct ActiveMatchSession {
         let newMatch = Match.new(
             teamAName: settings.normalizedTeamAName,
             teamBName: settings.normalizedTeamBName,
-            scoringMode: settings.scoringMode
+            scoringMode: settings.scoringMode,
+            teamAPlayers: settings.teamAPlayers,
+            teamBPlayers: settings.teamBPlayers
         )
         match = newMatch
         storage.saveActiveMatch(newMatch)

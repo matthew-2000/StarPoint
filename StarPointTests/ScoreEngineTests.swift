@@ -6,11 +6,79 @@ final class ScoreEngineTests: XCTestCase {
 
         XCTAssertEqual(match.teamAName, "Team A")
         XCTAssertEqual(match.teamBName, "Team B")
+        XCTAssertEqual(match.teamAPlayers, .empty)
+        XCTAssertEqual(match.teamBPlayers, .empty)
         XCTAssertEqual(match.scoringMode, .starPoint)
         XCTAssertEqual(match.teamA, TeamScore())
         XCTAssertEqual(match.teamB, TeamScore())
         XCTAssertEqual(match.status, .active)
         XCTAssertTrue(match.history.isEmpty)
+    }
+
+    func testCreatingNewMatchWithPlayersUsesPlayerDisplayNames() {
+        let match = Match.new(
+            scoringMode: .advantage,
+            teamAPlayers: TeamPlayers(playerOneName: " Alice ", playerTwoName: "Bob"),
+            teamBPlayers: TeamPlayers(playerOneName: " Carol ", playerTwoName: " ")
+        )
+
+        XCTAssertEqual(match.teamAName, "Alice / Bob")
+        XCTAssertEqual(match.teamBName, "Carol")
+        XCTAssertEqual(match.teamAPlayers, TeamPlayers(playerOneName: "Alice", playerTwoName: "Bob"))
+        XCTAssertEqual(match.teamBPlayers, TeamPlayers(playerOneName: "Carol"))
+        XCTAssertEqual(match.scoringMode, .advantage)
+    }
+
+    func testEmptyPlayerNamesFallBackToTeamNames() {
+        let match = Match.new(
+            teamAPlayers: TeamPlayers(playerOneName: " ", playerTwoName: ""),
+            teamBPlayers: TeamPlayers(playerOneName: "\n", playerTwoName: "\t")
+        )
+
+        XCTAssertEqual(match.teamAName, "Team A")
+        XCTAssertEqual(match.teamBName, "Team B")
+        XCTAssertEqual(match.teamAPlayers, .empty)
+        XCTAssertEqual(match.teamBPlayers, .empty)
+    }
+
+    func testMatchSettingsDecodesLegacyTeamNamesAsPlayerSetup() throws {
+        let json = """
+        {
+          "teamAName": "Blue",
+          "teamBName": "Orange",
+          "scoringMode": "goldenPoint"
+        }
+        """
+
+        let settings = try JSONDecoder().decode(MatchSettings.self, from: Data(json.utf8))
+
+        XCTAssertEqual(settings.teamAPlayers, TeamPlayers(playerOneName: "Blue"))
+        XCTAssertEqual(settings.teamBPlayers, TeamPlayers(playerOneName: "Orange"))
+        XCTAssertEqual(settings.normalizedTeamAName, "Blue")
+        XCTAssertEqual(settings.normalizedTeamBName, "Orange")
+        XCTAssertEqual(settings.scoringMode, .goldenPoint)
+    }
+
+    func testMatchDecodesLegacyStoredMatchWithoutPlayers() throws {
+        let json = """
+        {
+          "teamAName": "Blue",
+          "teamBName": "Orange",
+          "scoringMode": "starPoint",
+          "teamA": { "points": 1, "games": 0, "sets": 0 },
+          "teamB": { "points": 0, "games": 0, "sets": 0 },
+          "status": "active",
+          "history": []
+        }
+        """
+
+        let match = try JSONDecoder().decode(Match.self, from: Data(json.utf8))
+
+        XCTAssertEqual(match.teamAName, "Blue")
+        XCTAssertEqual(match.teamBName, "Orange")
+        XCTAssertEqual(match.teamAPlayers, .empty)
+        XCTAssertEqual(match.teamBPlayers, .empty)
+        XCTAssertEqual(match.teamA.points, 1)
     }
 
     func testAddingPointUpdatesSelectedTeam() {
@@ -91,13 +159,19 @@ final class ScoreEngineTests: XCTestCase {
     }
 
     func testResettingMatchKeepsSetupAndClearsScore() {
-        var match = Match.new(teamAName: "Left", teamBName: "Right", scoringMode: .goldenPoint)
+        var match = Match.new(
+            teamAName: "Left",
+            teamBName: "Right",
+            scoringMode: .goldenPoint,
+            teamAPlayers: TeamPlayers(playerOneName: "Alice", playerTwoName: "Bob")
+        )
         ScoreEngine.addPoint(to: .teamA, in: &match)
 
         ScoreEngine.reset(&match)
 
-        XCTAssertEqual(match.teamAName, "Left")
+        XCTAssertEqual(match.teamAName, "Alice / Bob")
         XCTAssertEqual(match.teamBName, "Right")
+        XCTAssertEqual(match.teamAPlayers, TeamPlayers(playerOneName: "Alice", playerTwoName: "Bob"))
         XCTAssertEqual(match.scoringMode, .goldenPoint)
         XCTAssertEqual(match.teamA, TeamScore())
         XCTAssertEqual(match.teamB, TeamScore())
@@ -159,6 +233,22 @@ final class ScoreEngineTests: XCTestCase {
         XCTAssertEqual(display.setsText, "2-1")
         XCTAssertEqual(display.gamesText, "6-4")
         XCTAssertEqual(display.scoringModeText, "Advantage")
+    }
+
+    func testCompletedMatchStoresPlayerNamesFromMatch() {
+        let match = Match.new(
+            scoringMode: .goldenPoint,
+            teamAPlayers: TeamPlayers(playerOneName: "Alice", playerTwoName: "Bob"),
+            teamBPlayers: TeamPlayers(playerOneName: "Carol", playerTwoName: "Dana")
+        )
+
+        let completedMatch = CompletedMatch(match: match)
+
+        XCTAssertEqual(completedMatch.teamAName, "Alice / Bob")
+        XCTAssertEqual(completedMatch.teamBName, "Carol / Dana")
+        XCTAssertEqual(completedMatch.teamAPlayers, TeamPlayers(playerOneName: "Alice", playerTwoName: "Bob"))
+        XCTAssertEqual(completedMatch.teamBPlayers, TeamPlayers(playerOneName: "Carol", playerTwoName: "Dana"))
+        XCTAssertEqual(completedMatch.scoringMode, .goldenPoint)
     }
 
     private func addPoints(_ count: Int, to team: Team, in match: inout Match) {

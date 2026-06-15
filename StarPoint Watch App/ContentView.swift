@@ -9,7 +9,7 @@ import SwiftUI
 import WatchKit
 
 struct ContentView: View {
-    private let settingsStorage = UserDefaultsMatchSettingsStorage()
+    private let settingsStorage = LocalMatchStore.shared
 
     @State private var syncTransport = WatchConnectivitySyncTransport()
     @State private var session = ActiveMatchSession()
@@ -51,6 +51,8 @@ struct ContentView: View {
                 }
 
                 scoreStrip(display: display)
+                
+                Spacer()
 
                 HStack(spacing: 6) {
                     matchActionButton(
@@ -242,6 +244,7 @@ struct ContentView: View {
         .font(.caption2.weight(.semibold))
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
+        .frame(maxWidth: .infinity)
         .background(.secondary.opacity(0.16), in: Capsule())
     }
 

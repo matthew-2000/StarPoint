@@ -1,58 +1,91 @@
 import Foundation
 
 struct MatchSettings: Codable, Equatable {
-    var teamAName: String
-    var teamBName: String
+    var teamAPlayers: TeamPlayers
+    var teamBPlayers: TeamPlayers
     var scoringMode: ScoringMode
 
     static let `default` = MatchSettings(
-        teamAName: "Team A",
-        teamBName: "Team B",
+        teamAPlayers: .empty,
+        teamBPlayers: .empty,
         scoringMode: .starPoint
     )
 
+    init(
+        teamAPlayers: TeamPlayers = .empty,
+        teamBPlayers: TeamPlayers = .empty,
+        scoringMode: ScoringMode = .starPoint
+    ) {
+        self.teamAPlayers = teamAPlayers
+        self.teamBPlayers = teamBPlayers
+        self.scoringMode = scoringMode
+    }
+
+    init(teamAName: String, teamBName: String, scoringMode: ScoringMode) {
+        self.init(
+            teamAPlayers: .fromLegacyTeamName(teamAName, defaultName: Self.defaultTeamAName),
+            teamBPlayers: .fromLegacyTeamName(teamBName, defaultName: Self.defaultTeamBName),
+            scoringMode: scoringMode
+        )
+    }
+
     var normalizedTeamAName: String {
-        normalizedName(teamAName, fallback: Self.default.teamAName)
+        teamAPlayers.displayName(fallback: Self.defaultTeamAName)
     }
 
     var normalizedTeamBName: String {
-        normalizedName(teamBName, fallback: Self.default.teamBName)
+        teamBPlayers.displayName(fallback: Self.defaultTeamBName)
     }
 
-    private func normalizedName(_ name: String, fallback: String) -> String {
-        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmedName.isEmpty ? fallback : trimmedName
+    var normalized: MatchSettings {
+        MatchSettings(
+            teamAPlayers: teamAPlayers.normalized,
+            teamBPlayers: teamBPlayers.normalized,
+            scoringMode: scoringMode
+        )
+    }
+
+    private static let defaultTeamAName = "Team A"
+    private static let defaultTeamBName = "Team B"
+
+    private enum CodingKeys: String, CodingKey {
+        case teamAPlayers
+        case teamBPlayers
+        case scoringMode
+        case teamAName
+        case teamBName
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let scoringMode = try container.decodeIfPresent(ScoringMode.self, forKey: .scoringMode) ?? .starPoint
+        let teamAPlayers = try container.decodeIfPresent(TeamPlayers.self, forKey: .teamAPlayers)
+        let teamBPlayers = try container.decodeIfPresent(TeamPlayers.self, forKey: .teamBPlayers)
+        let legacyTeamAName = try container.decodeIfPresent(String.self, forKey: .teamAName)
+        let legacyTeamBName = try container.decodeIfPresent(String.self, forKey: .teamBName)
+
+        self.init(
+            teamAPlayers: teamAPlayers ?? .fromLegacyTeamName(
+                legacyTeamAName ?? "",
+                defaultName: Self.defaultTeamAName
+            ),
+            teamBPlayers: teamBPlayers ?? .fromLegacyTeamName(
+                legacyTeamBName ?? "",
+                defaultName: Self.defaultTeamBName
+            ),
+            scoringMode: scoringMode
+        )
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(teamAPlayers, forKey: .teamAPlayers)
+        try container.encode(teamBPlayers, forKey: .teamBPlayers)
+        try container.encode(scoringMode, forKey: .scoringMode)
     }
 }
 
 protocol MatchSettingsStorage {
     func loadMatchSettings() -> MatchSettings
     func saveMatchSettings(_ settings: MatchSettings)
-}
-
-final class UserDefaultsMatchSettingsStorage: MatchSettingsStorage {
-    private let defaults: UserDefaults
-    private let key: String
-    private let encoder = JSONEncoder()
-    private let decoder = JSONDecoder()
-
-    init(defaults: UserDefaults = .standard, key: String = "matchSettings") {
-        self.defaults = defaults
-        self.key = key
-    }
-
-    func loadMatchSettings() -> MatchSettings {
-        guard let data = defaults.data(forKey: key),
-              let settings = try? decoder.decode(MatchSettings.self, from: data)
-        else {
-            return .default
-        }
-
-        return settings
-    }
-
-    func saveMatchSettings(_ settings: MatchSettings) {
-        guard let data = try? encoder.encode(settings) else { return }
-        defaults.set(data, forKey: key)
-    }
 }

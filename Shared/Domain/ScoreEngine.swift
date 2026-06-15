@@ -33,7 +33,9 @@ enum ScoreEngine {
         match = .new(
             teamAName: match.teamAName,
             teamBName: match.teamBName,
-            scoringMode: match.scoringMode
+            scoringMode: match.scoringMode,
+            teamAPlayers: match.teamAPlayers,
+            teamBPlayers: match.teamBPlayers
         )
     }
 
