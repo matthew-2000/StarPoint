@@ -60,7 +60,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "3BE9D98D2FDD962700E42BF7"
             BuildableName = "StarPoint Watch App.app"
-            BlueprintName = "StarPoint Watch App"
             ReferencedContainer = "container:StarPoint.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -77,7 +76,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "3BE9D98D2FDD962700E42BF7"
             BuildableName = "StarPoint Watch App.app"
-            BlueprintName = "StarPoint Watch App"
             ReferencedContainer = "container:StarPoint.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
