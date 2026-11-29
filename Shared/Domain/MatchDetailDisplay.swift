@@ -28,6 +28,14 @@ struct MatchDetailDisplay: Equatable {
     }
 
     private static func winnerText(for match: CompletedMatch) -> String {
+        if match.source != .legacy {
+            switch match.outcome {
+            case .teamA: return match.teamAName
+            case .teamB: return match.teamBName
+            case .draw: return "Draw"
+            case .unknown: return match.status.displayName
+            }
+        }
         if match.teamASets > match.teamBSets {
             return match.teamAName
         }

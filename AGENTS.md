@@ -1,206 +1,44 @@
 # StarPoint
 
-StarPoint is a minimal padel scorekeeper designed primarily for Apple Watch.
+StarPoint is a personal, offline padel companion for iPhone and Apple Watch.
+**Effortless during play. Insightful after play.**
 
-The goal is simple: while playing padel, the user should be able to record points quickly from the wrist, without touching the iPhone and without being distracted.
+## Product and platforms
 
-The app must feel fast, clear, and reliable during a real match.
+Apple Watch owns active scoring and must work without iPhone. iPhone manages the local player roster, owner identity, match archive, preparation, corrections and analytics. Preserve the name StarPoint and the Star Point, Advantage and Golden Point modes.
 
-## Product Vision
+The iOS product has four main areas: Home, Matches, Players and Statistics. Support quick outcomes, manual set results and Watch point histories. Missing information remains missing. Interrupted matches have no inferred winner. Planned and cancelled matches do not count as played results.
 
-StarPoint is not a statistics-heavy sports app.
-
-It is a lightweight match companion for casual padel games:
-
-- Open the app
-- Start or resume a match
-- Tap the team that won the point
-- See points, games, and sets update automatically
-- Undo mistakes quickly
-- Finish the match
-- Optionally review the result later on iPhone
-
-No backend.
-No login.
-No social features.
-No subscriptions in the MVP.
-No advanced analytics in the MVP.
-
-## Platform Strategy
-
-The app is Watch-first.
-
-The Apple Watch app is the main experience and must work independently during a match.
-
-The iPhone app is optional and secondary. It can be used for:
-
-- Match setup
-- Team names
-- Scoring preferences
-- Match history
-- Reviewing completed matches
-
-The Apple Watch app must not depend on the iPhone during an active match.
-
-## MVP Scope
-
-The first usable version must include:
-
-### Apple Watch
-
-- Start a new match
-- Resume an active match
-- Add point for Team A
-- Add point for Team B
-- Undo last action
-- Show current points
-- Show current games
-- Show current sets
-- Show match status clearly
-- Reset or end match
-- Save the active match locally
-
-### iPhone
-
-The iPhone app can be very simple in the first version.
-
-It should eventually support:
-
-- Editing team names
-- Choosing scoring mode
-- Viewing match history
-- Reviewing completed matches
-
-However, the first development milestone should focus on the Apple Watch experience.
-
-## Scoring
-
-The default scoring mode is Star Point.
-
-The app should support these scoring modes:
-
-- Star Point
-- Advantage
-- Golden Point
-
-## Core User Experience
-
-The match screen must be optimized for use during a real padel game.
-
-Important principles:
-
-- Very large tap targets
-- Minimal text
-- High readability
-- No complex navigation during a match
-- Undo must be easy to reach
-- The current score must be immediately understandable
-- The app must tolerate accidental taps
-- The user should never lose the current match state accidentally
-
-The main Watch screen should prioritize:
-
-1. Team A point button
-2. Team B point button
-3. Current score
-4. Games and sets
-5. Undo
-6. End/reset match
+Players have stable UUIDs independent of names. Never merge profiles based on names. Archive players without damaging historical matches. Match participants contain identity references plus historical name and playing-side snapshots; subsequent roster edits must not rewrite history.
 
 ## Architecture
 
-Keep business logic independent from SwiftUI.
+Use native SwiftUI with small views and explicit state ownership. Shared domain, scoring, statistics and validation remain independent of SwiftUI. Persistence and WatchConnectivity transport remain separate from domain and presentation. Avoid dependencies or speculative frameworks.
 
-The domain layer should be usable by both the Watch app and the iPhone app.
+Keep authoritative point events for new scored matches; snapshots are derived and support legacy recovery. Undo, replay, game/set boundaries, tie-breaks and match completion must agree. Preserve the tested Star Point sequence: two failed advantages, then next point wins. Distinguish manual outcomes from results derived from rules. Manual score replacement explicitly removes incompatible point history.
 
-## Persistence
+Derive analytics from stored matches using stable participant IDs. Show sample sizes and metric coverage; percentages require explicit denominators. Never infer serving, break points, missing games or missing points. Statistics must recalculate after edits and deletions. Do not seed production with demonstration data.
 
-The active match is saved locally.
+## Local persistence and synchronization
 
-Current implementation uses Codable + UserDefaults for:
+Use the existing Codable JSON files in Application Support, with safe atomic writes, schema versions, validation and migration from legacy JSON/UserDefaults. Keep recoverable originals on decoding or migration failure. Surface storage errors. Save completed results durably before clearing the active match. Preserve existing history without manufacturing player identities or missing detail.
 
-- The active match
-- Completed matches after the user ends a match with score history
-- Local match settings: team names and scoring mode
+Use WatchConnectivity for roster, settings, prepared matches and completed results. iPhone owns consolidated archive corrections; Watch owns live scoring. Receiving configuration must never replace an active match. Persist pending transfers, acknowledge only durable saves, retry after reconnection, deduplicate by UUID and retain deletion tombstones to prevent resurrection. Sending does not mean receiving.
 
-Keep persistence simple and local until there is a clear product reason to change it.
+## Design and accessibility
 
-Do not add SwiftData, CloudKit, backend storage, or cloud sync in the MVP unless explicitly requested for a later sprint.
+Use a coherent sporting identity: ink/teal surfaces, lime accents, strong numeric hierarchy and restrained court geometry. Adapt to light/dark appearances and platform conventions. Watch needs large point targets, immediate readable scores, reachable undo, protected destructive actions and useful haptics. Preserve compact-watch layouts and suppress redundant scoring-mode pills during ordinary play.
 
-## Sync
+Support Dynamic Type, VoiceOver, Reduce Motion and adequate contrast. Wins and losses require text or symbols as well as color. New and changed UI supports Italian and English consistently. Empty and error states must be useful; no placeholder screens, simulated statistics or inactive buttons.
 
-Basic WatchConnectivity sync exists and must stay lightweight.
+## Scope boundaries
 
-Current sync scope:
+No accounts, authentication, remote backend/database, cloud sync, public sharing, social features, online multiplayer, clubs/tournaments, subscriptions or monetization. No HealthKit, widgets, Live Activities or complications in this evolution. Local player comparisons, rankings, history and analytics are in scope.
 
-- iPhone sends local team names and scoring mode to Apple Watch when connectivity is available
-- Apple Watch saves received settings locally and uses them for future new matches
-- Apple Watch can send completed match summaries back to iPhone
+## Development and verification
 
-The Watch app must still work alone. The iPhone must not be required during an active match and must not become the required source of truth for active scoring.
+Read README and actual code before changes. Preserve user modifications; do not reset the repository. Keep bundle identifiers, signing, entitlements and deployment targets unchanged unless technically necessary. Never publish, release or push without explicit authorization.
 
-Keep clear separation between:
+Coordinate independent agent work with explicit contracts and file ownership; the lead integrates and verifies all contributions. Build both platforms and extend meaningful scoring, migration, integrity, analytics and sync tests. Use available simulators for functional and visual checks; state precisely which hardware checks remain unverified.
 
-- Local Watch active match state
-- Local iPhone settings and history
-- WatchConnectivity transport
-
-Do not add CloudKit, backend sync, or cloud storage in the MVP.
-
-## Development Priorities
-
-Build in small increments.
-
-Current status:
-
-- Domain model and score engine exist
-- Minimal Watch match screen exists
-- Local active match persistence exists
-- Basic match lifecycle exists: start, resume, reset, end
-- Basic iPhone companion exists
-- Local iPhone settings exist for team names and scoring mode
-- Local completed match history exists
-- Basic Watch/iPhone sync exists for settings and completed match summaries
-
-Recommended next order:
-
-1. Polish
-2. Improve match history review
-3. Add advanced rules only if needed
-
-Do not build advanced features before the core match flow works well.
-
-## Non-Goals for MVP
-
-Do not implement these in the MVP:
-
-- User accounts
-- Backend
-- Online multiplayer
-- Club management
-- Player rankings
-- Advanced stats
-- Shot tracking
-- HealthKit
-- Live Activities
-- Widgets
-- Apple Watch complications
-- Monetization
-- Cloud sync
-- Social sharing
-
-## Coding Style
-
-Use SwiftUI.
-
-Prefer simple, readable code.
-
-Keep views small.
-
-Keep scoring and match state logic out of the views.
-
-Use clear models and enums.
-
-Add tests for important domain behavior.
-
-Every meaningful change should build successfully.
+Keep AGENTS.md operational and README.md faithful to implemented behavior. Do not add redundant planning documents. Deliver coherent compiling increments and report incomplete requirements honestly.

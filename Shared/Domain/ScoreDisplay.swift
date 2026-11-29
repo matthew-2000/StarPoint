@@ -10,8 +10,8 @@ struct ScoreDisplay: Equatable {
 
     init(match: Match) {
         statusText = Self.statusText(for: match)
-        teamA = TeamScoreDisplay(name: match.teamAName, pointsText: ScoreEngine.pointText(for: match.teamA))
-        teamB = TeamScoreDisplay(name: match.teamBName, pointsText: ScoreEngine.pointText(for: match.teamB))
+        teamA = TeamScoreDisplay(name: match.teamAName, pointsText: ScoreEngine.isTieBreak(in: match) ? String(match.teamA.points) : ScoreEngine.pointText(for: match.teamA))
+        teamB = TeamScoreDisplay(name: match.teamBName, pointsText: ScoreEngine.isTieBreak(in: match) ? String(match.teamB.points) : ScoreEngine.pointText(for: match.teamB))
         gamesText = "\(match.teamA.games)-\(match.teamB.games)"
         setsText = "\(match.teamA.sets)-\(match.teamB.sets)"
         canUndo = !match.history.isEmpty
@@ -22,6 +22,7 @@ struct ScoreDisplay: Equatable {
             return "\(match.status.displayName) - \(match.scoringMode.displayName)"
         }
 
+        if ScoreEngine.isTieBreak(in: match) { return "Tie-break" }
         switch match.scoringMode {
         case .starPoint:
             switch ScoreEngine.gamePointState(for: match) {
@@ -76,6 +77,12 @@ extension MatchStatus {
             "Active"
         case .complete:
             "Complete"
+        case .planned:
+            "Planned"
+        case .interrupted:
+            "Interrupted"
+        case .cancelled:
+            "Cancelled"
         }
     }
 }

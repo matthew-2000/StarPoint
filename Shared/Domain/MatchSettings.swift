@@ -4,6 +4,8 @@ struct MatchSettings: Codable, Equatable {
     var teamAPlayers: TeamPlayers
     var teamBPlayers: TeamPlayers
     var scoringMode: ScoringMode
+    var participants: [MatchParticipant]
+    var rules: MatchRules
 
     static let `default` = MatchSettings(
         teamAPlayers: .empty,
@@ -14,11 +16,15 @@ struct MatchSettings: Codable, Equatable {
     init(
         teamAPlayers: TeamPlayers = .empty,
         teamBPlayers: TeamPlayers = .empty,
-        scoringMode: ScoringMode = .starPoint
+        scoringMode: ScoringMode = .starPoint,
+        participants: [MatchParticipant] = [],
+        rules: MatchRules = .standard
     ) {
         self.teamAPlayers = teamAPlayers
         self.teamBPlayers = teamBPlayers
         self.scoringMode = scoringMode
+        self.participants = participants
+        self.rules = rules
     }
 
     init(teamAName: String, teamBName: String, scoringMode: ScoringMode) {
@@ -41,7 +47,9 @@ struct MatchSettings: Codable, Equatable {
         MatchSettings(
             teamAPlayers: teamAPlayers.normalized,
             teamBPlayers: teamBPlayers.normalized,
-            scoringMode: scoringMode
+            scoringMode: scoringMode,
+            participants: participants,
+            rules: rules
         )
     }
 
@@ -54,6 +62,8 @@ struct MatchSettings: Codable, Equatable {
         case scoringMode
         case teamAName
         case teamBName
+        case participants
+        case rules
     }
 
     init(from decoder: Decoder) throws {
@@ -73,7 +83,9 @@ struct MatchSettings: Codable, Equatable {
                 legacyTeamBName ?? "",
                 defaultName: Self.defaultTeamBName
             ),
-            scoringMode: scoringMode
+            scoringMode: scoringMode,
+            participants: try container.decodeIfPresent([MatchParticipant].self, forKey: .participants) ?? [],
+            rules: try container.decodeIfPresent(MatchRules.self, forKey: .rules) ?? .standard
         )
     }
 
@@ -82,6 +94,8 @@ struct MatchSettings: Codable, Equatable {
         try container.encode(teamAPlayers, forKey: .teamAPlayers)
         try container.encode(teamBPlayers, forKey: .teamBPlayers)
         try container.encode(scoringMode, forKey: .scoringMode)
+        try container.encode(participants, forKey: .participants)
+        try container.encode(rules, forKey: .rules)
     }
 }
 

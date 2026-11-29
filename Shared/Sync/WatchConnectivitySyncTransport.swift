@@ -1,124 +1,222 @@
 import Foundation
-import WatchConnectivity
+@preconcurrency import WatchConnectivity
 
+@MainActor
 protocol AppSyncTransport: AnyObject {
     var onSettingsReceived: ((MatchSettings) -> Void)? { get set }
     var onCompletedMatchReceived: ((CompletedMatch) -> Void)? { get set }
-
     func activate()
     func sendSettings(_ settings: MatchSettings)
     func sendCompletedMatch(_ match: CompletedMatch)
 }
 
+extension Notification.Name {
+    static let starPointSyncChanged = Notification.Name("StarPoint.syncChanged")
+}
+
+/// Durable receipt rules are independent of WCSession, so disconnect/retry behavior can be tested.
+final class MatchTransferQueue {
+    private let store: LocalMatchStore
+    init(store: LocalMatchStore) { self.store = store }
+    var pending: [CompletedMatch] { store.loadTransferLedger().pending }
+
+    @discardableResult func enqueue(_ match: CompletedMatch) -> Bool {
+        var ledger = store.loadTransferLedger()
+        guard !ledger.acknowledged.contains(match.id) else { return true }
+        guard !ledger.pending.contains(where: { $0.id == match.id }) else { return true }
+        ledger.pending.append(match)
+        return store.saveTransferLedger(ledger)
+    }
+
+    @discardableResult func acknowledge(id: UUID) -> Bool {
+        var ledger = store.loadTransferLedger()
+        // An unsolicited ACK must not suppress a match we have never queued.
+        guard ledger.pending.contains(where: { $0.id == id }) || ledger.acknowledged.contains(id) else { return false }
+        ledger.acknowledged.insert(id)
+        ledger.pending.removeAll { $0.id == id }
+        return store.saveTransferLedger(ledger)
+    }
+
+    func reconcileSavedMatches() {
+        for match in store.loadCompletedMatches() where match.status != .planned && match.status != .cancelled {
+            _ = enqueue(match)
+        }
+    }
+
+    /// True means the receiver has either durably saved the match or a durable deletion tombstone.
+    func receive(_ match: CompletedMatch) -> Bool { store.persistCompletedMatch(match) }
+}
+
+@MainActor
 final class WatchConnectivitySyncTransport: NSObject, AppSyncTransport {
-    private enum PayloadKind: String {
-        case settings
-        case completedMatch
-    }
-
-    private enum Key {
-        static let kind = "kind"
-        static let payload = "payload"
-    }
-
     var onSettingsReceived: ((MatchSettings) -> Void)?
     var onCompletedMatchReceived: ((CompletedMatch) -> Void)?
+    var onPlayersReceived: (([Player]) -> Void)?
+    var onConfiguredMatchReceived: ((CompletedMatch) -> Void)?
+    var pendingTransferCount: Int { queue.pending.count }
 
+    private let store: LocalMatchStore
+    private let queue: MatchTransferQueue
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
-    private var session: WCSession? {
-        WCSession.isSupported() ? .default : nil
-    }
+    private var latestRevision = Date()
+    private var session: WCSession? { WCSession.isSupported() ? .default : nil }
 
-    override init() {
+    override convenience init() { self.init(store: .shared) }
+    init(store: LocalMatchStore) {
+        self.store = store
+        self.queue = MatchTransferQueue(store: store)
         super.init()
         activate()
     }
 
     func activate() {
+        #if os(watchOS)
+        queue.reconcileSavedMatches()
+        #endif
         guard let session else { return }
         session.delegate = self
-        session.activate()
+        if session.activationState == .activated { flush() }
+        else { session.activate() }
     }
 
     func sendSettings(_ settings: MatchSettings) {
-        guard let userInfo = makeUserInfo(kind: .settings, value: settings),
-              let session
-        else { return }
-
-        try? session.updateApplicationContext(userInfo)
-
-        if session.isReachable {
-            session.sendMessage(userInfo, replyHandler: nil)
-        }
+        guard store.persistMatchSettings(settings) else { return }
+        publishConfiguration()
     }
-
+    func sendPlayers(_ players: [Player]) {
+        guard store.savePlayers(players) else { return }
+        publishConfiguration()
+    }
+    func sendConfiguredMatch(_ match: CompletedMatch) {
+        guard store.saveConfiguredMatch(match) else { return }
+        publishConfiguration()
+    }
     func sendCompletedMatch(_ match: CompletedMatch) {
-        guard let userInfo = makeUserInfo(kind: .completedMatch, value: match),
-              let session
-        else { return }
+        guard queue.enqueue(match) else { changed(); return }
+        flush()
+        changed()
+    }
 
-        session.transferUserInfo(userInfo)
+    private func publishConfiguration() {
+        latestRevision = Date()
+        guard let session, session.activationState == .activated else { return }
+        var context: [String: Any] = ["version": 1, "revision": latestRevision.timeIntervalSince1970]
+        if let settings = try? encoder.encode(store.loadMatchSettings()) {
+            context["settings"] = settings
+            // Legacy peers still understand the settings subset.
+            context["kind"] = "settings"; context["payload"] = settings
+        }
+        context["players"] = try? encoder.encode(store.loadPlayers())
+        if let configured = store.loadConfiguredMatch() { context["configuredMatch"] = try? encoder.encode(configured) }
+        else { context["configuredMatchCleared"] = true }
+        do { try session.updateApplicationContext(context) }
+        catch { return } // The local source remains saved and will be retried on next activation.
+        if session.isReachable { session.sendMessage(context, replyHandler: nil, errorHandler: { _ in }) }
+    }
 
-        if session.isReachable {
-            session.sendMessage(userInfo, replyHandler: nil)
+    private func flush() {
+        guard let session, session.activationState == .activated else { return }
+        #if os(iOS)
+        publishConfiguration()
+        #endif
+        let outstanding = Set(session.outstandingUserInfoTransfers.compactMap { $0.userInfo["matchID"] as? String })
+        for match in queue.pending {
+            guard let payload = try? encoder.encode(match) else { continue }
+            let message: [String: Any] = ["version": 1, "kind": "completedMatch", "matchID": match.id.uuidString, "payload": payload]
+            if !outstanding.contains(match.id.uuidString) { session.transferUserInfo(message) }
+            if session.isReachable { session.sendMessage(message, replyHandler: nil, errorHandler: { _ in }) }
         }
     }
 
-    private func makeUserInfo<T: Encodable>(kind: PayloadKind, value: T) -> [String: Any]? {
-        guard let payload = try? encoder.encode(value) else { return nil }
+    private func changed() { NotificationCenter.default.post(name: .starPointSyncChanged, object: self) }
 
-        return [
-            Key.kind: kind.rawValue,
-            Key.payload: payload
-        ]
+    private func handle(_ message: [String: Any]) {
+        // Unknown future transport versions must never be acknowledged as safely processed.
+        if let version = message["version"] as? Int, version > 1 { return }
+        if message["settings"] != nil || message["players"] != nil {
+            receiveConfiguration(message)
+            return
+        }
+        switch message["kind"] as? String {
+        case "settings":
+            guard let payload = message["payload"] as? Data,
+                  let settings = try? decoder.decode(MatchSettings.self, from: payload),
+                  store.persistMatchSettings(settings) else { return }
+            onSettingsReceived?(settings)
+            changed()
+        case "completedMatch":
+            guard let payload = message["payload"] as? Data,
+                  let match = try? decoder.decode(CompletedMatch.self, from: payload), queue.receive(match) else { return }
+            onCompletedMatchReceived?(match)
+            sendAcknowledgement(id: match.id)
+            changed()
+        case "ack":
+            guard let raw = message["matchID"] as? String, let id = UUID(uuidString: raw), queue.acknowledge(id: id) else { return }
+            changed()
+        default: break
+        }
     }
 
-    private func handleUserInfo(_ userInfo: [String: Any]) {
-        guard let kindValue = userInfo[Key.kind] as? String,
-              let kind = PayloadKind(rawValue: kindValue),
-              let payload = userInfo[Key.payload] as? Data
-        else { return }
-
-        switch kind {
-        case .settings:
-            guard let settings = try? decoder.decode(MatchSettings.self, from: payload) else { return }
-            DispatchQueue.main.async { [weak self] in
-                self?.onSettingsReceived?(settings)
-            }
-        case .completedMatch:
-            guard let match = try? decoder.decode(CompletedMatch.self, from: payload) else { return }
-            DispatchQueue.main.async { [weak self] in
-                self?.onCompletedMatchReceived?(match)
-            }
+    private func receiveConfiguration(_ context: [String: Any]) {
+        #if os(iOS)
+        // iPhone owns roster and setup. Watch must not replace them with a stale context.
+        return
+        #else
+        let revision = Date(timeIntervalSince1970: context["revision"] as? TimeInterval ?? 0)
+        var ledger = store.loadTransferLedger()
+        if let previous = ledger.receivedConfigurationRevision, revision <= previous { return }
+        guard let settingsData = context["settings"] as? Data,
+              let settings = try? decoder.decode(MatchSettings.self, from: settingsData),
+              let playersData = context["players"] as? Data,
+              let players = try? decoder.decode([Player].self, from: playersData) else { return }
+        guard store.savePlayers(players), store.persistMatchSettings(settings) else { return }
+        var configuredMatch: CompletedMatch?
+        if let payload = context["configuredMatch"] as? Data {
+            guard let match = try? decoder.decode(CompletedMatch.self, from: payload), store.saveConfiguredMatch(match) else { return }
+            configuredMatch = store.loadConfiguredMatch().flatMap { $0.id == match.id ? $0 : nil }
         }
+        if context["configuredMatchCleared"] as? Bool == true, !store.clearConfiguredMatch(markConsumed: false) { return }
+        ledger.receivedConfigurationRevision = revision
+        guard store.saveTransferLedger(ledger) else { return }
+        onPlayersReceived?(players)
+        onSettingsReceived?(settings)
+        if let configuredMatch { onConfiguredMatchReceived?(configuredMatch) }
+        changed()
+        #endif
+    }
+
+    private func sendAcknowledgement(id: UUID) {
+        guard let session else { return }
+        let message: [String: Any] = ["version": 1, "kind": "ack", "matchID": id.uuidString]
+        session.transferUserInfo(message)
+        if session.isReachable { session.sendMessage(message, replyHandler: nil, errorHandler: { _ in }) }
     }
 }
 
 extension WatchConnectivitySyncTransport: WCSessionDelegate {
-    func session(
-        _ session: WCSession,
-        activationDidCompleteWith activationState: WCSessionActivationState,
-        error: Error?
-    ) { }
-
-    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        handleUserInfo(applicationContext)
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        DispatchQueue.main.async { [weak self] in
+            guard error == nil, activationState == .activated else { return }
+            self?.handle(self?.session?.receivedApplicationContext ?? [:])
+            self?.flush()
+            self?.changed()
+        }
     }
-
-    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
-        handleUserInfo(userInfo)
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        DispatchQueue.main.async { [weak self] in self?.flush() }
     }
-
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
-        handleUserInfo(message)
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
+        DispatchQueue.main.async { [weak self] in self?.handle(applicationContext) }
     }
-
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        DispatchQueue.main.async { [weak self] in self?.handle(userInfo) }
+    }
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        DispatchQueue.main.async { [weak self] in self?.handle(message) }
+    }
     #if os(iOS)
-    func sessionDidBecomeInactive(_ session: WCSession) { }
-
-    func sessionDidDeactivate(_ session: WCSession) {
-        session.activate()
-    }
+    nonisolated func sessionDidBecomeInactive(_ session: WCSession) { }
+    nonisolated func sessionDidDeactivate(_ session: WCSession) { session.activate() }
     #endif
 }

@@ -18,6 +18,11 @@ struct ContentView: View {
     @State private var isNewMatchConfirmationShown = false
     @State private var isResetScoreConfirmationShown = false
     @State private var isEndMatchConfirmationShown = false
+    @State private var isSetupShown = false
+    @State private var preparedMatch: CompletedMatch?
+    @State private var pendingCount = 0
+    @State private var storageError: String?
+    @State private var savedMatch: CompletedMatch?
 
     private var display: ScoreDisplay? {
         session.display
@@ -34,7 +39,22 @@ struct ContentView: View {
         .onAppear {
             configureSync()
             syncTransport.activate()
+            refreshLocalState()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .starPointSyncChanged)) { _ in refreshLocalState() }
+        .sheet(isPresented: $isSetupShown) {
+            WatchMatchSetupView {
+                session.startFreshMatch()
+                isMatchActive = session.match != nil
+                checkStorageError()
+            }
+        }
+        .sheet(item: $savedMatch) { match in
+            WatchResultView(match: match, pendingCount: pendingCount)
+        }
+        .alert(L10n.text("Save failed", "Salvataggio non riuscito"), isPresented: Binding(get: { storageError != nil }, set: { if !$0 { dismissStorageError() } })) {
+            Button("OK", role: .cancel) { dismissStorageError() }
+        } message: { Text(storageError ?? "") }
     }
 
     private func activeMatchView(display: ScoreDisplay) -> some View {
@@ -44,7 +64,7 @@ struct ContentView: View {
             let verticalPadding: CGFloat = compact ? 4 : 6
             let statusHeight: CGFloat = compact ? 20 : 24
             let scoreHeight: CGFloat = compact ? 24 : 28
-            let actionHeight: CGFloat = compact ? 34 : 38
+            let actionHeight: CGFloat = 44
             let fixedHeight = statusHeight + scoreHeight + actionHeight + spacing * 3 + verticalPadding * 2
             let panelHeight = min(max(proxy.size.height - fixedHeight, compact ? 62 : 76), compact ? 78 : 94)
 
@@ -55,18 +75,28 @@ struct ContentView: View {
                     pointButton(for: .teamB, display: display.teamB, height: panelHeight, isCompact: compact)
                 }
 
+                if shouldShowStatusPill(display.statusText) || session.match.map({ ScoreEngine.gamePointState(for: $0) == .starPoint }) == true {
+                    HStack {
+                        Spacer()
+                        statusPill(localizedStatus(display.statusText))
+                        Spacer()
+                    }
+                    .frame(height: statusHeight)
+                }
+
                 scoreStrip(display: display, height: scoreHeight)
-                
+
                 Spacer()
 
                 HStack(spacing: 6) {
                     matchActionButton(
-                        title: "Undo",
+                        title: L10n.text("Undo", "Annulla"),
                         systemImage: "arrow.uturn.backward",
                         isEnabled: display.canUndo,
                         height: actionHeight
                     ) {
                         session.undoLastPoint()
+                        checkStorageError()
                         playTapHaptic()
                     }
 
@@ -83,39 +113,40 @@ struct ContentView: View {
                             )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Match actions")
-                    .accessibilityHint("Shows reset and end match actions")
+                    .accessibilityLabel(L10n.text("Match actions", "Azioni partita"))
+                    .accessibilityHint(L10n.text("Shows reset and end match actions", "Mostra le azioni per azzerare e terminare"))
                 }
             }
             .padding(.horizontal, 0)
             .padding(.vertical, 0)
         }
-        .confirmationDialog("Match actions", isPresented: $isMatchActionsShown) {
-            Button("Reset Score", role: .destructive) {
+        .confirmationDialog(L10n.text("Match actions", "Azioni partita"), isPresented: $isMatchActionsShown) {
+            Button(L10n.text("Reset Score", "Azzera punteggio"), role: .destructive) {
                 isResetScoreConfirmationShown = true
             }
-            Button("End and Save", role: .destructive) {
+            Button(L10n.text("End and Save", "Termina e salva")) {
                 isEndMatchConfirmationShown = true
             }
-            Button("Cancel", role: .cancel) { }
+            Button(L10n.text("Cancel", "Annulla"), role: .cancel) { }
         } message: {
-            Text("Choose a match action.")
+            Text(L10n.text("Choose a match action.", "Scegli un’azione."))
         }
-        .confirmationDialog("Reset score?", isPresented: $isResetScoreConfirmationShown) {
-            Button("Reset Score", role: .destructive) {
+        .confirmationDialog(L10n.text("Reset score?", "Azzerare il punteggio?"), isPresented: $isResetScoreConfirmationShown) {
+            Button(L10n.text("Reset Score", "Azzera punteggio"), role: .destructive) {
                 session.resetMatch()
+                checkStorageError()
             }
-            Button("Cancel", role: .cancel) { }
+            Button(L10n.text("Cancel", "Annulla"), role: .cancel) { }
         } message: {
-            Text("This keeps the teams and scoring mode, but clears all points, games, sets, and undo history.")
+            Text(L10n.text("Clears the score and undo history.", "Azzera punteggio e cronologia."))
         }
-        .confirmationDialog("End match?", isPresented: $isEndMatchConfirmationShown) {
-            Button("End and Save", role: .destructive) {
+        .confirmationDialog(L10n.text("End match?", "Terminare la partita?"), isPresented: $isEndMatchConfirmationShown) {
+            Button(L10n.text("End and Save", "Termina e salva")) {
                 endActiveMatch()
             }
-            Button("Cancel", role: .cancel) { }
+            Button(L10n.text("Cancel", "Annulla"), role: .cancel) { }
         } message: {
-            Text("Scored matches are saved to local history. Empty matches are discarded.")
+            Text(L10n.text("Saves the recorded score.", "Salva il punteggio registrato."))
         }
     }
 
@@ -126,104 +157,98 @@ struct ContentView: View {
     }
 
     private var startView: some View {
-        GeometryReader { proxy in
-            let compact = proxy.size.height < 215
-            let spacing: CGFloat = compact ? 6 : 12
-            let horizontalPadding: CGFloat = compact ? 8 : 10
-
-            VStack(spacing: spacing) {
-                if session.match == nil || !compact {
-                    VStack(spacing: compact ? 2 : 5) {
-                        if !compact {
-                            Image(systemName: "applewatch")
-                                .font(.title2.weight(.semibold))
-                                .foregroundStyle(.green)
-                        }
-                        Text("StarPoint")
-                            .font((compact ? Font.callout : Font.headline).weight(.bold))
-                    }
+        ScrollView {
+            VStack(spacing: 12) {
+                HStack {
+                    Image(systemName: "sparkle").foregroundStyle(.mint)
+                    Text("StarPoint").font(.headline.weight(.heavy))
                 }
-
                 if let match = session.match {
-                    resumeSummary(MatchSummaryDisplay(match: match), isCompact: compact)
-
-                    if compact {
-                        HStack(spacing: 6) {
-                            Button {
-                                isMatchActive = true
-                            } label: {
-                                Text("Resume")
-                                    .font(.body.weight(.bold))
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.75)
-                                    .frame(maxWidth: .infinity, minHeight: 52)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .accessibilityHint("Returns to the active match on this Watch")
-
-                            Button {
-                                isNewMatchConfirmationShown = true
-                            } label: {
-                                Label("New", systemImage: "plus")
-                                    .font(.caption.weight(.bold))
-                                    .frame(width: 74, height: 52)
-                            }
-                            .buttonStyle(.bordered)
-                            .accessibilityLabel("New Match")
-                            .accessibilityHint("Replaces the active match after confirmation")
-                        }
-                    } else {
-                        Button {
-                            isMatchActive = true
-                        } label: {
-                            Label("Resume", systemImage: "play.fill")
-                                .font(.title3.weight(.bold))
-                                .frame(maxWidth: .infinity, minHeight: 62)
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .accessibilityHint("Returns to the active match on this Watch")
-
-                        Button {
-                            isNewMatchConfirmationShown = true
-                        } label: {
-                            Text("New Match")
-                                .font(.body.weight(.semibold))
-                                .frame(maxWidth: .infinity, minHeight: 40)
-                        }
-                        .buttonStyle(.bordered)
-                        .accessibilityHint("Replaces the active match after confirmation")
-                    }
-                } else {
+                    resumeSummary(MatchSummaryDisplay(match: match), isCompact: true)
                     Button {
-                        session.startFreshMatch()
                         isMatchActive = true
                     } label: {
-                        Text("New Match")
-                            .font((compact ? Font.body : Font.title3).weight(.bold))
-                            .frame(maxWidth: .infinity, minHeight: compact ? 60 : 70)
+                        Label(L10n.text("Resume", "Riprendi"), systemImage: "play.fill")
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityHint("Starts a quick match with saved local settings")
+                    .buttonStyle(.borderedProminent).tint(.mint)
+                    Button(L10n.text("New match", "Nuova partita")) { isNewMatchConfirmationShown = true }
+                } else {
+                    if let preparedMatch {
+                        Text("\(preparedMatch.teamAName) · \(preparedMatch.teamBName)")
+                            .font(.caption).multilineTextAlignment(.center)
+                        Button(L10n.text("Play prepared match", "Gioca partita pronta")) {
+                            session.startFreshMatch(configuration: preparedMatch)
+                            if session.match != nil {
+                                settingsStorage.clearConfiguredMatch()
+                                self.preparedMatch = nil
+                                isMatchActive = true
+                            }
+                            checkStorageError()
+                        }
+                        .buttonStyle(.borderedProminent).tint(.mint)
+                    }
+                    Button {
+                        session.startFreshMatch()
+                        isMatchActive = session.match != nil
+                        checkStorageError()
+                    } label: {
+                        Label(L10n.text("Quick match", "Partita rapida"), systemImage: "play.fill")
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.borderedProminent).tint(.mint)
+                    Button(L10n.text("Players & rules", "Giocatori e regole")) { isSetupShown = true }
+                        .buttonStyle(.bordered)
+                }
+                if pendingCount > 0 {
+                    Label("\(pendingCount) " + L10n.text("pending", "in attesa"), systemImage: "arrow.triangle.2.circlepath")
+                        .font(.caption2).foregroundStyle(.secondary)
+                        .accessibilityLabel(L10n.text("Matches saved locally, waiting for iPhone", "Partite salvate, in attesa di iPhone"))
                 }
             }
-            .padding(.horizontal, horizontalPadding)
-            .padding(.vertical, compact ? 4 : 8)
+            .padding(.horizontal, 4)
         }
-        .confirmationDialog("Start new match?", isPresented: $isNewMatchConfirmationShown) {
-            Button("Start New Match", role: .destructive) {
-                session.startFreshMatch()
-                isMatchActive = true
+        .confirmationDialog(L10n.text("Save and start new?", "Salvare e ricominciare?"), isPresented: $isNewMatchConfirmationShown) {
+            Button(L10n.text("Save and configure", "Salva e configura")) {
+                endActiveMatch()
+                if session.match == nil { savedMatch = nil; isSetupShown = true }
             }
-            Button("Cancel", role: .cancel) { }
+            Button(L10n.text(L10n.text("Cancel", "Annulla"), "Annulla"), role: .cancel) { }
         } message: {
-            Text("This replaces the active match on this Watch.")
+            Text(L10n.text("The current score will be saved as interrupted.", "Il punteggio corrente verrà salvato come partita interrotta."))
         }
+    }
+
+    private func refreshLocalState() {
+        let configuration = settingsStorage.loadConfiguredMatch()
+        if let configuration, settingsStorage.loadCompletedMatches().contains(where: { $0.id == configuration.id && $0.status != .planned }) {
+            _ = settingsStorage.clearConfiguredMatch()
+            preparedMatch = nil
+        } else { preparedMatch = configuration }
+        pendingCount = syncTransport.pendingTransferCount
+    }
+
+    private func dismissStorageError() {
+        storageError = nil
+        session.clearError()
+        settingsStorage.clearError()
+    }
+
+    private func checkStorageError() {
+        storageError = session.errorMessage ?? settingsStorage.lastError
     }
 
     private func pointButton(for team: Team, display: TeamScoreDisplay, height: CGFloat, isCompact: Bool) -> some View {
         Button {
+            let previousSets = (session.match?.teamA.sets ?? 0) + (session.match?.teamB.sets ?? 0)
+            let previousGames = (session.match?.teamA.games ?? 0) + (session.match?.teamB.games ?? 0)
             session.addPoint(to: team)
-            playTapHaptic()
+            checkStorageError()
+            if let match = session.match, match.status == .complete {
+                WKInterfaceDevice.current().play(.success)
+            } else if let match = session.match, match.teamA.sets + match.teamB.sets != previousSets || match.teamA.games + match.teamB.games != previousGames {
+                WKInterfaceDevice.current().play(.directionUp)
+            } else { playTapHaptic() }
         } label: {
             VStack(spacing: 2) {
                 Text(display.name)
@@ -237,15 +262,16 @@ struct ContentView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color(red: 0.025, green: 0.10, blue: 0.11))
             .frame(maxWidth: .infinity, minHeight: height)
             .background(
                 RoundedRectangle(cornerRadius: isCompact ? 14 : 16, style: .continuous)
-                    .fill(team == .teamA ? Color.blue : Color.orange)
+                    .fill(team == .teamA ? Color.teal : Color.orange)
             )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(display.name) point")
+        .disabled(session.match?.status != .active)
+        .accessibilityLabel(L10n.text("Point for ", "Punto per ") + display.name)
         .accessibilityValue(display.pointsText)
         .accessibilityHint("Adds one point for \(display.name)")
     }
@@ -259,8 +285,8 @@ struct ContentView: View {
     ) -> some View {
         Button(action: action) {
             Label(title, systemImage: systemImage)
-                .font(.caption.weight(.bold))
-                .labelStyle(.titleAndIcon)
+                .font(.body.weight(.bold))
+                .labelStyle(.iconOnly)
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background(.secondary.opacity(0.18), in: RoundedRectangle(cornerRadius: height < 38 ? 14 : 16, style: .continuous))
                 .overlay(
@@ -271,35 +297,57 @@ struct ContentView: View {
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
-        .accessibilityHint(isEnabled ? "Restores the previous score" : "No point to undo")
+        .accessibilityLabel(title)
+        .accessibilityHint(isEnabled ? L10n.text("Restores the previous score", "Ripristina il punteggio precedente") : L10n.text("No point to undo", "Nessun punto da annullare"))
+    }
+
+    private func shouldShowStatusPill(_ status: String) -> Bool {
+        let hiddenStatuses = [
+            "Star Point",
+            "Advantage",
+            "Golden Point"
+        ]
+
+        return !hiddenStatuses.contains(status)
+    }
+
+    private func localizedStatus(_ status: String) -> String {
+        if status == "Deuce" { return L10n.text("Deuce", "Parità") }
+        if status == "Tie-break" { return "Tie-break" }
+        if status.hasPrefix("Second Advantage ") {
+            return L10n.text("Second Advantage ", "Secondo vantaggio ") + status.dropFirst("Second Advantage ".count)
+        }
+        if status.hasPrefix("Advantage ") {
+            return L10n.text("Advantage ", "Vantaggio ") + status.dropFirst("Advantage ".count)
+        }
+        if status.hasPrefix("Complete - ") {
+            return L10n.text("Complete · ", "Completata · ") + status.dropFirst("Complete - ".count)
+        }
+        return status
     }
 
     private func statusPill(_ status: String) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: "sparkle")
-                .font(.caption2.weight(.bold))
-            Text(status)
-                .font(.caption2.weight(.bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .foregroundStyle(.mint)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 3)
-        .frame(height: 24)
-        .background(.green.opacity(0.16), in: Capsule())
+        Text(status)
+            .font(.caption2.weight(.bold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.55)
+            .foregroundStyle(.mint)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 3)
+            .frame(height: 24)
+            .background(.green.opacity(0.16), in: Capsule())
     }
 
     private func scoreStrip(display: ScoreDisplay, height: CGFloat) -> some View {
         HStack(spacing: 5) {
-            scoreBadge(title: "Games", value: display.gamesText)
-            scoreBadge(title: "Sets", value: display.setsText)
+            scoreBadge(title: "G", value: display.gamesText, accessibilityTitle: L10n.text("Games", "Game"))
+            scoreBadge(title: "S", value: display.setsText, accessibilityTitle: L10n.text("Sets", "Set"))
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
     }
 
-    private func scoreBadge(title: String, value: String) -> some View {
+    private func scoreBadge(title: String, value: String, accessibilityTitle: String) -> some View {
         HStack(spacing: 5) {
             Text(title)
                 .foregroundStyle(.secondary)
@@ -312,6 +360,9 @@ struct ContentView: View {
         .padding(.vertical, 5)
         .frame(maxWidth: .infinity)
         .background(.secondary.opacity(0.16), in: Capsule())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityTitle)
+        .accessibilityValue(value)
     }
 
     private func playTapHaptic() {
@@ -321,8 +372,11 @@ struct ContentView: View {
     private func endActiveMatch() {
         if let completedMatch = session.endMatch() {
             syncTransport.sendCompletedMatch(completedMatch)
+            savedMatch = completedMatch
         }
-        isMatchActive = false
+        isMatchActive = session.match != nil
+        refreshLocalState()
+        checkStorageError()
     }
 
     private func resumeSummary(_ summary: MatchSummaryDisplay, isCompact: Bool) -> some View {
@@ -334,11 +388,11 @@ struct ContentView: View {
 
             HStack(spacing: 6) {
                 resumeMetric(title: "Pts", value: summary.pointsText)
-                resumeMetric(title: isCompact ? "Gms" : "Games", value: summary.gamesText)
-                resumeMetric(title: "Sets", value: summary.setsText)
+                resumeMetric(title: isCompact ? "Gms" : L10n.text("Games", "Game"), value: summary.gamesText)
+                resumeMetric(title: L10n.text("Sets", "Set"), value: summary.setsText)
             }
 
-            Text(summary.statusText)
+            Text(localizedStatus(summary.statusText))
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
