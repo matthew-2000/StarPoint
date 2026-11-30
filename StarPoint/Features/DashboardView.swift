@@ -7,7 +7,7 @@ struct DashboardView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 22) {
                 hero
                 if let owner = library.owner {
                     let stats = StatisticsEngine.summary(playerID: owner.id, matches: library.matches)
@@ -16,35 +16,34 @@ struct DashboardView: View {
                         MetricLine(value: "\(stats.wins)", title: sp("Wins", "Vittorie"))
                         MetricLine(value: percentage(stats.winRate), title: sp("Win rate", "Vittorie %"))
                     }
-                    Divider()
+                    if stats.decided > 0 {
+                        Text("\(stats.wins) " + sp("wins from", "vittorie su") + " \(stats.decided) " + sp("matches with a known outcome", "partite con esito noto")).font(.caption).foregroundStyle(.secondary)
+                    }
                     VStack(alignment: .leading, spacing: 16) {
-                        SectionHeading(eyebrow: sp("The rhythm of your game", "Il ritmo del tuo gioco"), title: sp("Recent form", "La tua forma"))
+                        Text(sp("Recent results", "Ultimi risultati")).font(.title3.weight(.bold))
                         RecentFormView(form: stats.recentForm)
-                        HStack {
-                            MetricLine(value: "\(stats.currentWinStreak)", title: sp("Current win streak", "Serie di vittorie attuale"))
-                            MetricLine(value: "\(stats.bestWinStreak)", title: sp("Best win streak", "Migliore serie di vittorie"))
-                        }
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeading(eyebrow: sp("Your personal court", "Il tuo campo personale"), title: sp("Make it yours.", "Inizia da te."))
-                        Text(sp("Create your player profile to follow your progress, favourite partners and records. No account needed.", "Crea il tuo profilo per seguire progressi, compagni e record. Senza account."))
+                        Text(sp("Your player profile", "Il tuo profilo giocatore")).font(.title3.weight(.bold))
+                        Text(sp("Create your player profile to see your results and matches with partners.", "Crea il tuo profilo per vedere i tuoi risultati e le partite con i compagni."))
                             .foregroundStyle(.secondary)
                         Button(action: onOwner) { Label(sp("Create my profile", "Crea il mio profilo"), systemImage: "person.crop.circle.badge.plus") }.buttonStyle(.bordered)
                     }
                 }
+                CompetitivePortal(library: library)
                 if let upcoming = library.sortedMatches.reversed().first(where: { $0.status == .planned && $0.completedAt >= Date() }) {
                     VStack(alignment: .leading, spacing: 12) {
-                        SectionHeading(eyebrow: sp("Next on court", "Prossimo appuntamento"), title: sp("Ready to play", "Pronti a giocare"))
+                        Text(sp("Next match", "Prossima partita")).font(.title3.weight(.bold))
                         NavigationLink { MatchReviewView(library: library, matchID: upcoming.id) } label: { MatchScoreboard(match: upcoming, compact: true) }.buttonStyle(.plain)
                     }
                 }
                 VStack(alignment: .leading, spacing: 14) {
-                    SectionHeading(eyebrow: sp("Your padel journal", "Il tuo diario di padel"), title: sp("Latest matches", "Ultime partite"))
-                    if library.matches.isEmpty {
-                        ContentUnavailableView(sp("Your first match awaits", "La prima partita ti aspetta"), systemImage: "tennisball", description: Text(sp("Score on Apple Watch or add a match you've already played.", "Segna i punti su Apple Watch o inserisci una partita già giocata.")))
+                    Text(sp("Latest matches", "Ultime partite")).font(.title3.weight(.bold))
+                    if recentMatches.isEmpty {
+                        ContentUnavailableView(sp("No played matches", "Nessuna partita giocata"), systemImage: "tennisball", description: Text(sp("Score on Apple Watch or add a match you've already played.", "Segna i punti su Apple Watch o inserisci una partita già giocata.")))
                     } else {
-                        ForEach(library.sortedMatches.prefix(3)) { match in
+                        ForEach(recentMatches.prefix(3)) { match in
                             NavigationLink { MatchReviewView(library: library, matchID: match.id) } label: { MatchScoreboard(match: match, compact: true) }.buttonStyle(.plain)
                         }
                     }
@@ -56,28 +55,27 @@ struct DashboardView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    private var recentMatches: [CompletedMatch] {
+        library.sortedMatches.filter { $0.status == .complete || $0.status == .interrupted }
+    }
+
     private var hero: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            HStack {
-                Label(sp("PERSONAL PADEL CLUB", "IL TUO PADEL"), systemImage: "sparkle").font(.caption.weight(.bold)).tracking(1.5)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(sp("Your padel", "Il tuo padel")).font(.system(.title2, design: .rounded, weight: .bold))
                 Spacer()
-                if let owner = library.owner { Text(owner.firstName).font(.caption.weight(.semibold)) }
-            }.foregroundStyle(CourtStyle.lime)
-            Text(sp("Every point.\nYour story.", "Ogni punto.\nLa tua storia."))
-                .font(.system(.largeTitle, design: .rounded, weight: .heavy))
-                .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(.white)
-            Text(sp("Effortless during play. Insightful after play.", "Semplice in campo. Ricco di significato dopo."))
-                .font(.subheadline).foregroundStyle(.white.opacity(0.75))
+                if let owner = library.owner { Text(owner.firstName).font(.subheadline.weight(.semibold)).foregroundStyle(CourtStyle.lime) }
+            }.foregroundStyle(.white)
             Button(action: onNewMatch) { Label(sp("New match", "Nuova partita"), systemImage: "plus") }.buttonStyle(CourtButtonStyle())
         }
-        .padding(24)
-        .background(alignment: .trailing) {
+        .padding(20)
+        .background {
             CourtStyle.ink.overlay(alignment: .trailing) {
-                CourtLines().stroke(.white.opacity(0.06), lineWidth: 1).frame(width: 170).rotationEffect(.degrees(18)).offset(x: 38)
-            }.clipShape(RoundedRectangle(cornerRadius: 28))
+                CourtLines().stroke(.white.opacity(0.06), lineWidth: 1).frame(width: 130).accessibilityHidden(true)
+            }.clipShape(RoundedRectangle(cornerRadius: 24))
         }
     }
+
 }
 
 struct RecentFormView: View {
@@ -94,6 +92,7 @@ struct RecentFormView: View {
                         .frame(minWidth: 34, minHeight: 38)
                         .background(outcome == .teamA ? CourtStyle.tealFill : Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
                         .foregroundStyle(outcome == .teamA ? .white : .primary)
+                        .accessibilityLabel(outcome == .teamA ? sp("Win", "Vittoria") : outcome == .teamB ? sp("Loss", "Sconfitta") : outcome == .draw ? sp("Draw", "Pareggio") : sp("No known outcome", "Esito non noto"))
                 }
             }
             .accessibilityLabel(sp("Recent results, oldest to newest", "Risultati recenti, dal meno recente"))

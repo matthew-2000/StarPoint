@@ -7,7 +7,7 @@ struct PlayerDirectoryView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
-                SectionHeading(eyebrow: sp("People behind the points", "I volti del tuo gioco"), title: sp("Your circle.", "La tua squadra."))
+                Text("\(filtered.count) " + sp("players", "giocatori")).font(.subheadline).foregroundStyle(.secondary)
                 Toggle(sp("Include archived players", "Includi giocatori archiviati"), isOn: $showArchived).font(.subheadline)
                 if filtered.isEmpty {
                     ContentUnavailableView(sp("No players yet", "Nessun giocatore"), systemImage: "person.2", description: Text(sp("Use + to add yourself and the people you play with.", "Usa + per aggiungere te e le persone con cui giochi.")))
@@ -18,10 +18,18 @@ struct PlayerDirectoryView: View {
                             PlayerAvatar(player: player)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(player.displayName).font(.headline)
-                                Text(player.isOwner ? sp("Your profile", "Il tuo profilo") : player.preferredSide.localizedName).font(.subheadline).foregroundStyle(.secondary)
+                                if player.isOwner { Text(sp("Your profile", "Il tuo profilo")).font(.subheadline).foregroundStyle(.secondary) }
+                                else if player.preferredSide != .unknown { Text(player.preferredSide.localizedName).font(.subheadline).foregroundStyle(.secondary) }
                                 if player.isArchived { Text(sp("Archived", "Archiviato")).font(.caption).foregroundStyle(.secondary) }
                             }
                             Spacer()
+                            if let rating = library.competitive.player(player.id), rating.matches > 0 {
+                                VStack(alignment: .trailing, spacing: 4) {
+                                    Text("Rating").font(.caption).foregroundStyle(.secondary)
+                                    Text(rating.rating.formatted(.number.precision(.fractionLength(0)))).font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit()
+                                    Text(matchCount(rating.matches)).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                         }.padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
                     }.buttonStyle(.plain)
@@ -121,8 +129,9 @@ struct PlayerProfileView: View {
                         MetricLine(value: "\(stats.wins) / \(stats.losses)", title: sp("Wins / losses", "Vittorie / sconfitte"))
                         MetricLine(value: percentage(stats.winRate), title: sp("Win rate", "Vittorie %"))
                     }
+                    PlayerCompetitiveCard(library: library, playerID: playerID)
                     Divider()
-                    SectionHeading(eyebrow: sp("Performance", "Rendimento"), title: sp("The numbers", "I numeri"))
+                    SectionHeading(title: sp("Results", "Risultati"))
                     HStack {
                         MetricLine(value: stats.setMatchCount > 0 ? "\(stats.setsWon)–\(stats.setsLost)" : "—", title: sp("Sets won / lost", "Set vinti / persi"))
                         MetricLine(value: stats.gameMatchCount > 0 ? "\(stats.gamesWon)–\(stats.gamesLost)" : "—", title: sp("Games won / lost", "Game vinti / persi"))
@@ -141,7 +150,7 @@ struct PlayerProfileView: View {
                     RelationshipSection(library: library, playerID: playerID, partners: true)
                     RelationshipSection(library: library, playerID: playerID, partners: false)
                     if !player.notes.isEmpty { Text(player.notes).font(.body).foregroundStyle(.secondary) }
-                    SectionHeading(eyebrow: sp("Match journal", "Diario partite"), title: sp("History", "Storico"))
+                    SectionHeading(title: sp("History", "Storico"))
                     let history = library.sortedMatches.filter { $0.participants.contains(where: { $0.playerID == playerID }) }
                     if history.isEmpty { ContentUnavailableView(sp("No matches yet", "Nessuna partita"), systemImage: "tennisball") }
                     ForEach(history) { match in
@@ -166,7 +175,7 @@ struct RelationshipSection: View {
         let relationships = partners ? StatisticsEngine.partners(playerID: playerID, matches: library.matches) : StatisticsEngine.opponents(playerID: playerID, matches: library.matches)
         if !relationships.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeading(eyebrow: partners ? sp("Better together", "Insieme in campo") : sp("Across the net", "Dall'altra parte"), title: partners ? sp("Partners", "Compagni") : sp("Head-to-head", "Confronti diretti"))
+                SectionHeading(title: partners ? sp("Partners", "Compagni") : sp("Head-to-head", "Confronti diretti"))
                 ForEach(relationships, id: \.playerID) { relationship in
                     if let player = library.players.first(where: { $0.id == relationship.playerID }) {
                         NavigationLink { PlayerProfileView(library: library, playerID: player.id) } label: {

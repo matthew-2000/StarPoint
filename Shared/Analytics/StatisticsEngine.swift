@@ -110,7 +110,7 @@ enum StatisticsEngine {
                   let team = team(for: playerID, in: match) else { return false }
             if let from = filter.fromDate, match.completedAt < from { return false }
             if let to = filter.toDate, match.completedAt > to { return false }
-            if let mode = filter.scoringMode, match.scoringMode != mode { return false }
+            if let mode = filter.scoringMode, match.importMetadata?.scoringModeKnown == false || match.scoringMode != mode { return false }
             if let granularity = filter.granularity, match.granularity != granularity { return false }
             if let source = filter.source, match.source != source { return false }
             if let partner = filter.partnerID {
@@ -180,19 +180,19 @@ enum StatisticsEngine {
                     let lost = isA ? set.teamBGames : set.teamAGames
                     result.gamesWon += won
                     result.gamesLost += lost
-                    if set.isComplete(under: match.rules), max(set.teamAGames, set.teamBGames) == match.rules.tieBreakAt + 1,
+                    if !match.usesReportedSetScores, set.isComplete(under: match.rules), max(set.teamAGames, set.teamBGames) == match.rules.tieBreakAt + 1,
                        min(set.teamAGames, set.teamBGames) == match.rules.tieBreakAt {
                         result.tieBreaksPlayed += 1
                         if won > lost { result.tieBreaksWon += 1 }
                     }
                 }
-                if let first = match.sets.first, first.isComplete(under: match.rules) {
+                if let first = match.sets.first, (match.usesReportedSetScores ? first.winner != nil : first.isComplete(under: match.rules)) {
                     result.firstSetsPlayed += 1
                     let wonFirst = isA ? first.teamAGames > first.teamBGames : first.teamBGames > first.teamAGames
                     if wonFirst { result.firstSetsWon += 1 }
                     if !wonFirst && outcome == .teamA { result.comebackWins += 1 }
                 }
-                if outcome == .teamA, (isA ? match.teamASets : match.teamBSets) >= match.rules.setsToWin,
+                if !match.usesReportedSetScores, outcome == .teamA, (isA ? match.teamASets : match.teamBSets) >= match.rules.setsToWin,
                    (isA ? match.teamBSets : match.teamASets) == 0 { result.straightSetWins += 1 }
             }
             if match.granularity == .points, !match.events.isEmpty {

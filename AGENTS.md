@@ -42,3 +42,11 @@ Read README and actual code before changes. Preserve user modifications; do not 
 Coordinate independent agent work with explicit contracts and file ownership; the lead integrates and verifies all contributions. Build both platforms and extend meaningful scoring, migration, integrity, analytics and sync tests. Use available simulators for functional and visual checks; state precisely which hardware checks remain unverified.
 
 Keep AGENTS.md operational and README.md faithful to implemented behavior. Do not add redundant planning documents. Deliver coherent compiling increments and report incomplete requirements honestly.
+
+## Historical import and competitive estimates
+
+Keep personal import files outside tracked sources, resources and permanent fixtures. Source aliases and names are proposals, never global player identities; map explicitly to existing UUIDs. Portable exports retain UUIDs, unused and archived players. Reimports keep archive corrections and deletion/source fingerprints. Preview anomalies; preserve raw source scores and provenance independently of later local corrections. Booking intervals never supply actual duration, scoring mode or court side. Unconfirmed years and unresolved overlaps cannot train historical forecasts.
+
+`CompetitiveEngine` is the single rating/prediction/balancing boundary. Rebuild its report after library mutations. Preserve one Bernoulli observation per completed, decisive, fully identified doubles match. Sets/games are descriptive, not additional independent evidence. Maintain full posterior covariance and expose sample sizes and approximate intervals. Player/pair decomposition depends on explicit priors; do not present chemistry as causal or statistically established when its interval includes zero. Temporal estimates use prefixes, and imported unknown end times require prior-day training. Synthetic tests must cover identity preservation, deduplication, nonstandard scores and predictive leakage.
+
+Keep interface copy task-focused: one heading per section, explicit match counts, visible picker labels, and progressive disclosure for model diagnostics. Preserve uncertainty and provenance while avoiding repeated explanatory blocks. The match balancer must prevent repeated participants, reset the selected pairing when the group changes, and keep planned-match creation reachable with Dynamic Type.

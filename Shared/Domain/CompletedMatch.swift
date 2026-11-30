@@ -27,8 +27,9 @@ struct CompletedMatch: Codable, Equatable, Identifiable {
     var venue: String
     var notes: String
     var updatedAt: Date
+    var importMetadata: MatchImportMetadata?
 
-    init(id: UUID = UUID(), completedAt: Date = Date(), teamAName: String, teamBName: String, teamAPlayers: TeamPlayers = .empty, teamBPlayers: TeamPlayers = .empty, teamASets: Int, teamBSets: Int, teamAGames: Int, teamBGames: Int, scoringMode: ScoringMode, participants: [MatchParticipant] = [], rules: MatchRules = .standard, status: MatchStatus = .complete, outcome: MatchOutcome = .unknown, outcomeIsExplicit: Bool = false, source: MatchSource = .legacy, granularity: MatchGranularity = .outcome, sets: [SetResult] = [], events: [PointEvent] = [], startedAt: Date? = nil, duration: TimeInterval? = nil, venue: String = "", notes: String = "", updatedAt: Date = Date()) {
+    init(id: UUID = UUID(), completedAt: Date = Date(), teamAName: String, teamBName: String, teamAPlayers: TeamPlayers = .empty, teamBPlayers: TeamPlayers = .empty, teamASets: Int, teamBSets: Int, teamAGames: Int, teamBGames: Int, scoringMode: ScoringMode, participants: [MatchParticipant] = [], rules: MatchRules = .standard, status: MatchStatus = .complete, outcome: MatchOutcome = .unknown, outcomeIsExplicit: Bool = false, source: MatchSource = .legacy, granularity: MatchGranularity = .outcome, sets: [SetResult] = [], events: [PointEvent] = [], startedAt: Date? = nil, duration: TimeInterval? = nil, venue: String = "", notes: String = "", updatedAt: Date = Date(), importMetadata: MatchImportMetadata? = nil) {
         self.id = id; self.completedAt = completedAt
         self.teamAName = teamAName; self.teamBName = teamBName
         self.teamAPlayers = teamAPlayers.normalized; self.teamBPlayers = teamBPlayers.normalized
@@ -38,7 +39,7 @@ struct CompletedMatch: Codable, Equatable, Identifiable {
         self.status = status; self.outcome = outcome; self.outcomeIsExplicit = outcomeIsExplicit
         self.source = source; self.granularity = granularity
         self.sets = sets; self.events = events; self.startedAt = startedAt; self.duration = duration
-        self.venue = venue; self.notes = notes; self.updatedAt = updatedAt
+        self.venue = venue; self.notes = notes; self.updatedAt = updatedAt; self.importMetadata = importMetadata
     }
 
     init(match: Match, completedAt: Date = Date()) {
@@ -55,6 +56,8 @@ struct CompletedMatch: Codable, Equatable, Identifiable {
             sets: match.setResults, events: match.events, startedAt: match.eventHistoryComplete ? match.startedAt : nil,
             duration: match.eventHistoryComplete ? max(0, completedAt.timeIntervalSince(match.startedAt)) : nil, venue: match.venue, notes: match.notes, updatedAt: completedAt)
     }
+
+    var usesReportedSetScores: Bool { importMetadata?.preservesSourceScores == true }
 
     var inferredOutcome: MatchOutcome {
         let a = sets.filter { $0.isComplete(under: rules) && $0.winner == .teamA }.count
@@ -78,8 +81,8 @@ struct CompletedMatch: Codable, Equatable, Identifiable {
         if !outcomeIsExplicit, status == .complete, source != .legacy, outcome != inferredOutcome { errors.append("The outcome does not match the set results") }
         if status == .complete, !outcomeIsExplicit, source != .legacy, sets.contains(where: { !$0.isComplete(under: rules) }) { errors.append("A completed set has an invalid result") }
         if !sets.isEmpty {
-            let a = sets.filter { $0.isComplete(under: rules) && $0.winner == .teamA }.count
-            let b = sets.filter { $0.isComplete(under: rules) && $0.winner == .teamB }.count
+            let a = sets.filter { (usesReportedSetScores || $0.isComplete(under: rules)) && $0.winner == .teamA }.count
+            let b = sets.filter { (usesReportedSetScores || $0.isComplete(under: rules)) && $0.winner == .teamB }.count
             if teamASets != a || teamBSets != b { errors.append("Set totals do not match the recorded sets") }
             if !outcomeIsExplicit, a >= rules.setsToWin && b >= rules.setsToWin { errors.append("Both teams cannot win the match") }
         }
@@ -111,6 +114,7 @@ struct CompletedMatch: Codable, Equatable, Identifiable {
     /// A result correction intentionally replaces point-level authority, never silently retains an incompatible timeline.
     mutating func applyManualResult(sets: [SetResult], outcome: MatchOutcome, status: MatchStatus, explicitOutcome: Bool = true) {
         self.sets = sets
+        self.importMetadata?.preservesSourceScores = false
         self.outcome = status == .complete ? outcome : .unknown
         self.status = status
         self.outcomeIsExplicit = explicitOutcome
@@ -126,7 +130,7 @@ struct CompletedMatch: Codable, Equatable, Identifiable {
 
     private enum CodingKeys: String, CodingKey {
         case id, completedAt, teamAName, teamBName, teamAPlayers, teamBPlayers, teamASets, teamBSets, teamAGames, teamBGames, scoringMode
-        case participants, rules, status, outcome, outcomeIsExplicit, source, granularity, sets, events, startedAt, duration, venue, notes, updatedAt
+        case participants, rules, status, outcome, outcomeIsExplicit, source, granularity, sets, events, startedAt, duration, venue, notes, updatedAt, importMetadata
     }
 
     init(from decoder: Decoder) throws {
@@ -155,6 +159,7 @@ struct CompletedMatch: Codable, Equatable, Identifiable {
             duration: try c.decodeIfPresent(TimeInterval.self, forKey: .duration),
             venue: try c.decodeIfPresent(String.self, forKey: .venue) ?? "",
             notes: try c.decodeIfPresent(String.self, forKey: .notes) ?? "",
-            updatedAt: try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? completedAt)
+            updatedAt: try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? completedAt,
+            importMetadata: try c.decodeIfPresent(MatchImportMetadata.self, forKey: .importMetadata))
     }
 }

@@ -24,14 +24,14 @@ struct MatchEditorView: View {
     @State private var validationMessage: String?
     @State private var sendToWatch = false
 
-    init(library: LibraryModel, existing: CompletedMatch?) {
+    init(library: LibraryModel, existing: CompletedMatch?, initialParticipants: [MatchParticipant]? = nil, initialStatus: MatchStatus? = nil) {
         self.library = library
         self.existing = existing
         _date = State(initialValue: existing?.completedAt ?? Date())
         _venue = State(initialValue: existing?.venue ?? "")
         _notes = State(initialValue: existing?.notes ?? "")
         _durationMinutes = State(initialValue: existing?.duration.map { String(format: "%.0f", $0 / 60) } ?? "")
-        var entries = existing?.participants ?? library.settings.participants
+        var entries = existing?.participants ?? initialParticipants ?? library.settings.participants
         if let existing, entries.isEmpty {
             for (team, names) in [(Team.teamA, existing.teamAPlayers), (Team.teamB, existing.teamBPlayers)] {
                 let knownNames = [names.playerOneName, names.playerTwoName].filter { !$0.isEmpty }
@@ -42,21 +42,27 @@ struct MatchEditorView: View {
             while entries.filter({ $0.team == team }).count < 2 { entries.append(MatchParticipant(name: "", team: team)) }
         }
         _participants = State(initialValue: entries)
-        initialParticipants = entries
+        self.initialParticipants = entries
         initialDurationText = existing?.duration.map { String(format: "%.0f", $0 / 60) } ?? ""
         _scoringMode = State(initialValue: existing?.scoringMode ?? library.settings.scoringMode)
         _rules = State(initialValue: existing?.rules ?? library.settings.rules)
-        _status = State(initialValue: existing?.status ?? .complete)
+        _status = State(initialValue: existing?.status ?? initialStatus ?? .complete)
         _outcome = State(initialValue: existing?.outcome ?? .teamA)
         _sets = State(initialValue: existing?.sets ?? [])
         _detailed = State(initialValue: !(existing?.sets.isEmpty ?? true))
         _nonstandard = State(initialValue: existing?.outcomeIsExplicit ?? false)
     }
 
+    private var currentPrediction: MatchPrediction? {
+        let a = participants.filter { $0.team == .teamA }.compactMap(\.playerID)
+        let b = participants.filter { $0.team == .teamB }.compactMap(\.playerID)
+        return library.competitive.predict(teamA: a, teamB: b)
+    }
+
     private var parsedDurationMinutes: Double? { Double(durationMinutes.replacingOccurrences(of: ",", with: ".")) }
     private var hasPointHistory: Bool { !(existing?.events.isEmpty ?? true) }
     private var hasLegacySummary: Bool { existing?.source == .legacy && existing?.sets.isEmpty == true }
-    private var preservesRecording: Bool { (hasPointHistory && !convertPoints) || (hasLegacySummary && !replaceLegacy) }
+    private var preservesRecording: Bool { (hasPointHistory && !convertPoints) || ((hasLegacySummary || existing?.importMetadata != nil) && !replaceLegacy) }
     private var canEditScore: Bool { !preservesRecording }
 
     var body: some View {
@@ -71,14 +77,31 @@ struct MatchEditorView: View {
             }
             participantSection(team: .teamA)
             participantSection(team: .teamB)
+            if status == .planned, let prediction = currentPrediction {
+                Section(sp("Match prediction", "Previsione partita")) { PredictionSummary(prediction: prediction).listRowInsets(EdgeInsets()) }
+            }
+            if existing == nil {
+                Section {
+                    NavigationLink { MatchBalanceView(library: library) } label: { Label(sp("Find balanced teams", "Trova squadre equilibrate"), systemImage: "sportscourt") }
+                }
+            }
             Section(sp("Match rules", "Regole partita")) {
-                Picker(sp("Scoring", "Punteggio"), selection: $scoringMode) {
-                    ForEach(ScoringMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
-                }.disabled(preservesRecording)
-                Stepper(sp("Sets to win", "Set per vincere") + ": \(rules.setsToWin)", value: $rules.setsToWin, in: 1...3).disabled(preservesRecording)
-                Stepper(sp("Games per set", "Game per set") + ": \(rules.gamesPerSet)", value: $rules.gamesPerSet, in: 4...6, step: 2)
-                    .onChange(of: rules.gamesPerSet) { _, value in rules.tieBreakAt = value }
-                    .disabled(preservesRecording)
+                if preservesRecording && existing?.importMetadata?.scoringModeKnown == false {
+                    LabeledContent(sp("Scoring", "Punteggio"), value: sp("Not recorded", "Non registrato"))
+                    Text(sp("Rule defaults are not evidence of the original match format.", "Le regole predefinite non descrivono il formato originale.")).font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Picker(sp("Scoring", "Punteggio"), selection: $scoringMode) {
+                        ForEach(ScoringMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                    }.disabled(preservesRecording)
+                }
+                if preservesRecording && existing?.importMetadata != nil {
+                    Text(sp("Original set scores and explicit outcome are preserved, including nonstandard formats.", "Risultati dei set ed esito originale sono conservati, anche nei formati non standard.")).font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Stepper(sp("Sets to win", "Set per vincere") + ": \(rules.setsToWin)", value: $rules.setsToWin, in: 1...3).disabled(preservesRecording)
+                    Stepper(sp("Games per set", "Game per set") + ": \(rules.gamesPerSet)", value: $rules.gamesPerSet, in: 4...6, step: 2)
+                        .onChange(of: rules.gamesPerSet) { _, value in rules.tieBreakAt = value }
+                        .disabled(preservesRecording)
+                }
             }
             if status == .complete || status == .interrupted {
                 resultSection
@@ -99,10 +122,10 @@ struct MatchEditorView: View {
             ToolbarItem(placement: .cancellationAction) { Button(sp("Cancel", "Annulla")) { dismiss() } }
             ToolbarItem(placement: .confirmationAction) { Button(sp("Save", "Salva")) { save() } }
         }
-        .confirmationDialog(sp("Replace point history?", "Sostituire la cronologia dei punti?"), isPresented: $confirmsConversion, titleVisibility: .visible) {
+        .confirmationDialog(sp("Replace recorded result?", "Sostituire il risultato registrato?"), isPresented: $confirmsConversion, titleVisibility: .visible) {
             Button(sp("Convert to manual result", "Converti in risultato manuale"), role: .destructive) { convertPoints = true; replaceLegacy = true }
             Button(sp("Cancel", "Annulla"), role: .cancel) { }
-        } message: { Text(sp("Saving a manual correction removes the recorded point timeline from this match. Player and date edits do not require conversion.", "Salvare una correzione manuale rimuove la cronologia dei punti. Modificare giocatori e data non richiede la conversione.")) }
+        } message: { Text(sp("Saving a manual correction replaces the original result and removes any point timeline. Player and date edits do not require conversion.", "Salvare una correzione manuale sostituisce il risultato originale e rimuove l’eventuale cronologia punti. Modificare giocatori e data non richiede la conversione.")) }
         .alert(sp("Check the match", "Controlla la partita"), isPresented: Binding(get: { validationMessage != nil }, set: { if !$0 { validationMessage = nil } })) {
             Button("OK") { validationMessage = nil }
         } message: { Text(validationMessage ?? "") }
@@ -210,6 +233,7 @@ struct MatchEditorView: View {
                 return
             }
             match.applyManualResult(sets: recordedSets, outcome: selectedOutcome, status: status, explicitOutcome: !detailed || nonstandard)
+            if replaceLegacy, match.importMetadata != nil { match.importMetadata?.scoringModeKnown = true }
         }
         match.updatedAt = Date()
         let errors = match.validationErrors

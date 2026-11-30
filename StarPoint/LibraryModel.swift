@@ -5,6 +5,7 @@ import Observation
 final class LibraryModel {
     var players: [Player] = []
     var matches: [CompletedMatch] = []
+    var competitive = CompetitiveEngine.analyze(players: [], matches: [])
     var settings = MatchSettings.default
     var error: String?
     var notice: String?
@@ -29,6 +30,7 @@ final class LibraryModel {
         players = storage.loadPlayers()
         matches = storage.loadCompletedMatches()
         settings = storage.loadMatchSettings()
+        competitive = CompetitiveEngine.analyze(players: players, matches: matches)
         if let message = storage.lastError { error = localizedStorageMessage(message) }
     }
 
@@ -86,6 +88,13 @@ final class LibraryModel {
         transport.sendSettings(settings)
         transport.sendPlayers(players)
         return true
+    }
+
+    @discardableResult func importHistory(_ batch: HistoryImportBatch) throws -> HistoryImportResult {
+        let result = try storage.importHistory(batch)
+        reload()
+        sendConfiguration()
+        return result
     }
 
     func backup() throws -> Data { try storage.exportBackup() }

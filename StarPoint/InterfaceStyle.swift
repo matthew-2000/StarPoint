@@ -35,11 +35,9 @@ struct CourtLines: Shape {
 }
 
 struct SectionHeading: View {
-    let eyebrow: String
     let title: String
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(eyebrow.uppercased()).font(.caption.weight(.bold)).tracking(2).foregroundStyle(CourtStyle.teal)
             Text(title).font(.system(.title2, design: .rounded, weight: .bold))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -134,8 +132,11 @@ struct MatchScoreboard: View {
             }
             if match.outcome == .draw { Text(sp("Draw", "Pareggio")).font(.caption.weight(.semibold)).foregroundStyle(CourtStyle.teal) }
             if match.source == .legacy && match.sets.isEmpty { Text(sp("Historical aggregate score", "Punteggio storico riepilogativo")).font(.caption).foregroundStyle(.secondary) }
+            if let metadata = match.importMetadata, metadata.chronologyUncertain {
+                Label(sp("Chronology to verify", "Cronologia da verificare"), systemImage: "calendar.badge.exclamationmark").font(.caption).foregroundStyle(.secondary)
+            }
             if !compact {
-                Text(match.scoringMode.displayName).font(.caption.weight(.semibold)).foregroundStyle(CourtStyle.teal)
+                Text(match.importMetadata?.scoringModeKnown == false ? sp("Scoring not recorded", "Punteggio non registrato") : match.scoringMode.displayName).font(.caption.weight(.semibold)).foregroundStyle(CourtStyle.teal)
             }
         }
         .padding(compact ? 18 : 24)
@@ -192,4 +193,8 @@ func localizedStorageMessage(_ message: String) -> String {
         "Some older data could not be read. The original is preserved in Recovery.": "Alcuni dati precedenti non sono leggibili. Gli originali sono conservati per il recupero."
     ]
     return sp(message, italian[message] ?? message)
+}
+
+func matchCount(_ count: Int) -> String {
+    "\(count) " + sp(count == 1 ? "match" : "matches", count == 1 ? "partita" : "partite")
 }

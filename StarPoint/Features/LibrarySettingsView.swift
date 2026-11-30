@@ -32,6 +32,11 @@ struct LibrarySettingsView: View {
             Section {
                 Button { if library.sendConfiguration() { message = sp("Settings and player registry are queued for Apple Watch.", "Impostazioni e giocatori sono in coda per Apple Watch.") } } label: { Label(sp("Send settings to Apple Watch", "Invia impostazioni ad Apple Watch"), systemImage: "applewatch") }
             } footer: { Text(sp("The watch always saves points locally and can play offline. Transfers resume automatically when devices connect.", "Il Watch salva sempre i punti localmente e funziona offline. I trasferimenti riprendono quando i dispositivi si collegano.")) }
+            Section(sp("Local files", "File locali")) {
+                NavigationLink { HistoryTransferView(library: library) } label: {
+                    Label(sp("Import & export history", "Importa ed esporta storico"), systemImage: "arrow.up.arrow.down.document")
+                }
+            }
             Section(sp("Local backup", "Backup locale")) {
                 Button { exportBackup() } label: { Label(sp("Export backup", "Esporta backup"), systemImage: "square.and.arrow.up") }
                 Button { importing = true } label: { Label(sp("Import backup…", "Importa backup…"), systemImage: "square.and.arrow.down") }

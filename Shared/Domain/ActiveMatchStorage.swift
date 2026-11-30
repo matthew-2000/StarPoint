@@ -40,18 +40,21 @@ final class LocalMatchStore: ActiveMatchStorage, MatchSettingsStorage {
     private struct HistoryArchive: Codable {
         var matches: [CompletedMatch] = []
         var deletedIDs: Set<UUID> = []
-        init(matches: [CompletedMatch] = [], deletedIDs: Set<UUID> = []) {
+        var importedDeletionKeys: Set<String> = []
+        init(matches: [CompletedMatch] = [], deletedIDs: Set<UUID> = [], importedDeletionKeys: Set<String> = []) {
             self.matches = matches
             self.deletedIDs = deletedIDs
+            self.importedDeletionKeys = importedDeletionKeys
         }
-        private enum CodingKeys: String, CodingKey { case matches, deletedIDs }
+        private enum CodingKeys: String, CodingKey { case matches, deletedIDs, importedDeletionKeys }
         init(from decoder: Decoder) throws {
             if let array = try? decoder.singleValueContainer().decode([CompletedMatch].self) {
-                matches = array; deletedIDs = []; return
+                matches = array; deletedIDs = []; importedDeletionKeys = []; return
             }
             let container = try decoder.container(keyedBy: CodingKeys.self)
             matches = try container.decode([CompletedMatch].self, forKey: .matches)
             deletedIDs = try container.decodeIfPresent(Set<UUID>.self, forKey: .deletedIDs) ?? []
+            importedDeletionKeys = try container.decodeIfPresent(Set<String>.self, forKey: .importedDeletionKeys) ?? []
         }
     }
 
@@ -196,6 +199,10 @@ final class LocalMatchStore: ActiveMatchStorage, MatchSettingsStorage {
     @discardableResult func deleteCompletedMatch(id: UUID) -> Bool {
         var history = loadHistory()
         history.deletedIDs.insert(id)
+        if let match = history.matches.first(where: { $0.id == id }) {
+            history.importedDeletionKeys.formUnion(match.importMetadata?.duplicateKeys ?? [])
+            history.importedDeletionKeys.insert("content:\(HistoricalImport.fingerprint(match))")
+        }
         history.matches.removeAll { $0.id == id }
         guard save(history, name: "completedMatches.json") else { return false }
         if loadConfiguredMatch()?.id == id, !clearConfiguredMatch(markConsumed: false) { return false }
@@ -203,11 +210,16 @@ final class LocalMatchStore: ActiveMatchStorage, MatchSettingsStorage {
     }
 
     func clearCompletedMatches() {
-        // A separate tombstone file keeps late Watch retries from resurrecting cleared history.
+        // Keep the legacy deletion sidecar, and retain UUID/content keys in the atomic history envelope.
         let history = loadHistory()
         let deleted = history.deletedIDs.union(history.matches.map(\.id)).union(load(Set<UUID>.self, name: "deletedMatches.json") ?? [])
         guard save(deleted, name: "deletedMatches.json") else { return }
-        if remove(name: "completedMatches.json") { legacyDefaults?.removeObject(forKey: "completedMatches") }
+        var cleared = HistoryArchive(deletedIDs: deleted, importedDeletionKeys: history.importedDeletionKeys)
+        for match in history.matches {
+            cleared.importedDeletionKeys.formUnion(match.importMetadata?.duplicateKeys ?? [])
+            cleared.importedDeletionKeys.insert("content:\(HistoricalImport.fingerprint(match))")
+        }
+        if save(cleared, name: "completedMatches.json") { legacyDefaults?.removeObject(forKey: "completedMatches") }
     }
 
     func loadPlayers() -> [Player] { load([Player].self, name: "players.json") ?? [] }
@@ -259,6 +271,49 @@ final class LocalMatchStore: ActiveMatchStorage, MatchSettingsStorage {
         guard blockedFiles.isEmpty else { throw StoreError.unsupportedVersion }
         try validate(backup)
         return try encoder.encode(backup)
+    }
+
+    /// Merges a reviewed history using the existing full-library import journal.
+    /// No participant names are used for matching. Durable deletions survive reimports.
+    func importHistory(_ batch: HistoryImportBatch) throws -> HistoryImportResult {
+        var backup = try decoder.decode(Backup.self, from: exportBackup())
+        guard Set(batch.players.map(\.id)).count == batch.players.count else { throw StoreError.invalidBackup }
+        let knownPlayers = Set(batch.players.map(\.id))
+        guard batch.matches.allSatisfy({ $0.participants.compactMap(\.playerID).allSatisfy(knownPlayers.contains) }) else { throw StoreError.invalidBackup }
+        var seenIDs = Set(backup.history.matches.map(\.id)).union(backup.history.deletedIDs)
+        var seenKeys = backup.history.importedDeletionKeys
+        for match in backup.history.matches {
+            seenKeys.formUnion(match.importMetadata?.duplicateKeys ?? [])
+            seenKeys.insert("content:\(HistoricalImport.fingerprint(match))")
+        }
+        var inserted = 0
+        var duplicates = 0
+        for var match in batch.matches {
+            guard valid(match) else { throw StoreError.invalidBackup }
+            if match.importMetadata == nil {
+                match.importMetadata = MatchImportMetadata(source: "starpoint_history", importKey: match.id.uuidString,
+                    fingerprint: HistoricalImport.fingerprint(match), rawRecordJSON: String(decoding: try encoder.encode(match), as: UTF8.self),
+                    yearAssumed: false, yearConfirmed: true, displayedStart: nil, displayedEnd: nil, timezone: nil,
+                    sourceImages: [], reviewFlags: [], externalLevels: [:], scoringModeKnown: true, importedAt: Date())
+            }
+            let keys = (match.importMetadata?.duplicateKeys ?? []).union(["content:\(HistoricalImport.fingerprint(match))"])
+            if seenIDs.contains(match.id) || !seenKeys.isDisjoint(with: keys) { duplicates += 1; continue }
+            backup.history.matches.append(match)
+            seenIDs.insert(match.id); seenKeys.formUnion(keys); inserted += 1
+        }
+        // The reviewed roster is part of the import, including unused/archived profiles.
+        let newlyReferenced = Set(backup.history.matches.flatMap { $0.participants.compactMap(\.playerID) })
+        let previousIDs = Set(backup.players.map(\.id))
+        let ownerID = batch.players.first(where: \.isOwner)?.id
+        for player in batch.players where batch.preservesUnreferencedPlayers || previousIDs.contains(player.id) || newlyReferenced.contains(player.id) {
+            if !previousIDs.contains(player.id) { backup.players.append(player) }
+        }
+        if let ownerID, backup.players.contains(where: { $0.id == ownerID }) {
+            for i in backup.players.indices { backup.players[i].isOwner = backup.players[i].id == ownerID }
+        }
+        try validate(backup)
+        try importBackup(encoder.encode(backup))
+        return HistoryImportResult(inserted: inserted, duplicates: duplicates)
     }
 
     /// Validates first, then journals the full replacement. A restart completes interrupted imports.

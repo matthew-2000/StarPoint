@@ -60,7 +60,7 @@ enum MatchOutcome: String, Codable, CaseIterable {
     }
 }
 
-enum MatchSource: String, Codable, CaseIterable { case watch, manual, legacy }
+enum MatchSource: String, Codable, CaseIterable { case watch, manual, legacy, imported }
 enum MatchGranularity: String, Codable, CaseIterable { case outcome, sets, points }
 
 struct PointEvent: Codable, Equatable, Identifiable {

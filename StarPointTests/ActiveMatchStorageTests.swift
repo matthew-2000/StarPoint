@@ -95,7 +95,12 @@ final class ActiveMatchStorageTests: XCTestCase {
         store.clearCompletedMatches()
 
         XCTAssertTrue(store.loadCompletedMatches().isEmpty)
-        XCTAssertFalse(fileExists("completedMatches.json", in: store.directoryURL))
+        // An empty archive now retains deletion identities and import fingerprints
+        // in the same atomic envelope, preventing a later file/Watch resurrection.
+        let reloaded = LocalMatchStore(directoryURL: store.directoryURL, legacyDefaults: nil)
+        XCTAssertTrue(reloaded.loadCompletedMatches().isEmpty)
+        XCTAssertTrue(reloaded.persistCompletedMatch(completedMatch))
+        XCTAssertTrue(reloaded.loadCompletedMatches().isEmpty)
     }
 
     func testLocalStoreRecoversFromCorruptedCompletedMatchesAndCanSaveAgain() {

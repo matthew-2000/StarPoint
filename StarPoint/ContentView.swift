@@ -31,7 +31,7 @@ struct ContentView: View {
                 case .player(let player): PlayerEditorView(library: library, existing: player)
                 case .settings: LibrarySettingsView(library: library)
                 }
-            }
+            }.tint(CourtStyle.teal)
         }
         .alert(sp("Storage needs attention", "Controlla i dati locali"), isPresented: Binding(get: { library.error != nil }, set: { if !$0 { library.dismissError() } })) {
             Button("OK") { library.dismissError() }

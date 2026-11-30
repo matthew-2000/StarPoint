@@ -22,7 +22,7 @@ struct AnalyticsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 HStack {
-                    SectionHeading(eyebrow: sp("Insight after play", "Capire il proprio gioco"), title: sp("Know your game.", "Conosci il tuo gioco."))
+                    Text(sp("Results", "Risultati")).font(.title2.weight(.bold))
                     Button { showsFilters.toggle() } label: { Image(systemName: "line.3.horizontal.decrease").font(.title3).padding(12).background(CourtStyle.surface, in: Circle()) }.accessibilityLabel(sp("Statistics filters", "Filtri statistiche"))
                 }
                 Picker(sp("Player", "Giocatore"), selection: Binding(get: { player?.id }, set: { selectedID = $0 })) {
@@ -54,6 +54,12 @@ struct AnalyticsView: View {
         }
         .background(CourtStyle.background)
         .navigationTitle(sp("Statistics", "Statistiche"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { CompetitiveInsightsView(library: library) } label: { Text("Rating") }
+                    .accessibilityLabel(sp("Player and pair ratings", "Rating giocatori e coppie"))
+            }
+        }
     }
 
     private var filterControls: some View {
@@ -74,6 +80,7 @@ struct AnalyticsView: View {
                 Text(sp("All sources", "Tutte le provenienze")).tag(MatchSource?.none)
                 Text("Apple Watch").tag(Optional(MatchSource.watch))
                 Text(sp("Manual", "Manuale")).tag(Optional(MatchSource.manual))
+                Text(sp("Imported", "Importazione")).tag(Optional(MatchSource.imported))
                 Text(sp("Legacy", "Storico precedente")).tag(Optional(MatchSource.legacy))
             }
         }.padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
@@ -103,7 +110,7 @@ struct AnalyticsView: View {
                 MetricLine(value: "\(stats.losses)", title: sp("Losses", "Sconfitte"))
                 MetricLine(value: "\(stats.draws)", title: sp("Draws", "Pareggi"))
             }
-            Text(sp("Win rate uses only completed matches with a known outcome.", "La percentuale considera solo le partite completate con un esito noto.") + " n = \(stats.decided)")
+            Text(sp("Win rate uses only completed matches with a known outcome.", "La percentuale considera solo le partite completate con un esito noto.") + " (\(stats.decided))")
                 .font(.caption).foregroundStyle(.secondary)
             if stats.interrupted > 0 { Text("\(stats.interrupted) " + sp("interrupted matches included in activity, excluded from win rate.", "partite interrotte incluse nell'attività, escluse dalla percentuale di vittorie.")).font(.caption).foregroundStyle(.secondary) }
             Divider()
@@ -112,16 +119,25 @@ struct AnalyticsView: View {
                 MetricLine(value: stats.gameMatchCount > 0 ? "\(stats.gamesWon)–\(stats.gamesLost)" : "—", title: sp("Games won / lost", "Game vinti / persi"))
             }
             Text(sp("Coverage", "Copertura") + ": \(stats.setMatchCount) " + sp("matches with sets", "partite con set") + " · \(stats.gameMatchCount) " + sp("with games", "con game")).font(.caption).foregroundStyle(.secondary)
-            HStack {
-                MetricLine(value: stats.pointMatchCount > 0 ? percentage(stats.pointWinRate) : "—", title: sp("Points won", "Punti vinti"))
-                MetricLine(value: stats.averageDuration.map(minutesText) ?? "—", title: sp("Average duration", "Durata media"))
+            if stats.pointMatchCount > 0 || stats.durationMatchCount > 0 {
+                HStack {
+                    if stats.pointMatchCount > 0 { MetricLine(value: percentage(stats.pointWinRate), title: sp("Points won", "Punti vinti")) }
+                    if stats.durationMatchCount > 0 { MetricLine(value: stats.averageDuration.map(minutesText) ?? "—", title: sp("Average duration", "Durata media")) }
+                }
+                Text("\(stats.pointMatchCount) " + sp("matches with points", "partite con punti") + " · \(stats.durationMatchCount) " + sp("with duration", "con durata")).font(.caption).foregroundStyle(.secondary)
+            } else {
+                Text(sp("Points and duration not recorded.", "Punti e durata non registrati.")).font(.caption).foregroundStyle(.secondary)
             }
-            Text("\(stats.pointMatchCount) " + sp("matches with points", "partite con punti") + " · \(stats.durationMatchCount) " + sp("with duration", "con durata")).font(.caption).foregroundStyle(.secondary)
             RecentFormView(form: stats.recentForm)
-            HStack {
-                MetricLine(value: "\(stats.bestWinStreak)", title: sp("Best win streak", "Migliore serie"))
-                MetricLine(value: "\(stats.comebackWins)", title: sp("Wins after losing set 1", "Vittorie dopo 1° set perso"))
-            }
+            DisclosureGroup(sp("Streaks & comebacks", "Serie e rimonte")) {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        MetricLine(value: "\(stats.currentWinStreak)", title: sp("Current win streak", "Serie attuale"))
+                        MetricLine(value: "\(stats.bestWinStreak)", title: sp("Best win streak", "Migliore serie"))
+                    }
+                    MetricLine(value: "\(stats.comebackWins)", title: sp("Wins after losing set 1", "Vittorie dopo 1° set perso"))
+                }.padding(.top, 12)
+            }.font(.subheadline.weight(.semibold))
             if stats.pointMatchCount > 0 {
                 HStack {
                     MetricLine(value: "\(stats.decidingPointsWon) / \(stats.decidingPointsPlayed)", title: sp("Deciding points won", "Punti decisivi vinti"))
@@ -136,7 +152,7 @@ struct AnalyticsView: View {
         let periods = StatisticsEngine.trend(playerID: player.id, matches: library.matches, filter: filter)
         if !periods.isEmpty {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeading(eyebrow: sp("Time on court", "Il tempo in campo"), title: sp("Your rhythm", "Il tuo ritmo"))
+                SectionHeading(title: sp("Matches by month", "Partite per mese"))
                 Chart(periods) { item in
                     BarMark(x: .value(sp("Month", "Mese"), item.date, unit: .month), y: .value(sp("Matches", "Partite"), item.played), stacking: .unstacked)
                         .foregroundStyle(CourtStyle.teal.opacity(0.28))
@@ -154,7 +170,7 @@ struct AnalyticsView: View {
 
     private func comparison(player: Player) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            SectionHeading(eyebrow: sp("Side by side", "Uno accanto all'altro"), title: sp("Player comparison", "Confronta giocatori"))
+            SectionHeading(title: sp("Player comparison", "Confronta giocatori"))
             registryPicker(sp("Compare with", "Confronta con"), selection: $comparedID)
             if let compared = library.players.first(where: { $0.id == comparedID }), compared.id != player.id {
                 let own = StatisticsEngine.summary(playerID: player.id, matches: library.matches, filter: filter)
@@ -197,7 +213,7 @@ struct AnalyticsView: View {
     private var rankings: some View {
         let standings = StatisticsEngine.leaderboard(players: library.players, matches: library.matches, filter: filter)
         return VStack(alignment: .leading, spacing: 16) {
-            SectionHeading(eyebrow: sp("Your local court", "Il tuo campo"), title: sp("Player standings", "Classifica giocatori"))
+            SectionHeading(title: sp("Player standings", "Classifica giocatori"))
             Text(sp("Ranked by wins, then win rate. Compare sample sizes before drawing conclusions.", "Ordine per vittorie, poi percentuale. Considera il numero di partite prima di confrontare i risultati.")).font(.caption).foregroundStyle(.secondary)
             if standings.isEmpty { Text(sp("No results in this selection.", "Nessun risultato nella selezione.")).foregroundStyle(.secondary) }
             ForEach(Array(standings.enumerated()), id: \.element.id) { index, standing in
@@ -220,7 +236,7 @@ struct AnalyticsView: View {
     private var pairRankings: some View {
         let pairs = StatisticsEngine.pairs(matches: library.matches, filter: filter)
         return VStack(alignment: .leading, spacing: 16) {
-            SectionHeading(eyebrow: sp("Stronger together", "Più forti insieme"), title: sp("Pair performance", "Rendimento coppie"))
+            SectionHeading(title: sp("Pair performance", "Rendimento coppie"))
             if pairs.isEmpty { Text(sp("Associate both partners with player profiles to analyse a pair.", "Associa entrambi i compagni ai profili per analizzare una coppia.")).font(.subheadline).foregroundStyle(.secondary) }
             ForEach(pairs) { pair in
                 NavigationLink { PairReviewView(library: library, pair: pair, filter: filter) } label: {
@@ -262,7 +278,7 @@ struct PairReviewView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 let names = pair.playerIDs.compactMap { id in library.players.first(where: { $0.id == id })?.displayName }.joined(separator: " / ")
-                SectionHeading(eyebrow: sp("Pair profile", "Profilo coppia"), title: names)
+                SectionHeading(title: names)
                 Picker(sp("Opposing pair", "Coppia avversaria"), selection: $opponentPairID) {
                     Text(sp("All opponents", "Tutti gli avversari")).tag(String?.none)
                     ForEach(candidates) { candidate in

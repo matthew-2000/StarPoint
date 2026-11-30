@@ -16,12 +16,11 @@ struct MatchArchiveView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    SectionHeading(eyebrow: sp("Every match belongs here", "Ogni partita conta"), title: sp("The match journal.", "Il diario delle partite."))
+                    Text("\(filtered.count) " + sp("matches", "partite")).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     Button { showsFilters.toggle() } label: { Image(systemName: "line.3.horizontal.decrease").font(.title3).padding(12).background(CourtStyle.surface, in: Circle()) }
                         .accessibilityLabel(sp("Filter matches", "Filtra partite"))
                 }
                 if showsFilters { filters }
-                Text("\(filtered.count) " + sp("matches", "partite")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 if filtered.isEmpty {
                     ContentUnavailableView(sp("No matches found", "Nessuna partita trovata"), systemImage: "tennisball", description: Text(sp("Add a match with +, or change your filters.", "Aggiungi una partita con + oppure modifica i filtri.")))
                 }
@@ -71,7 +70,7 @@ struct MatchArchiveView: View {
     private var filtered: [CompletedMatch] {
         library.sortedMatches.filter { match in
             if period > 0, let start = Calendar.current.date(byAdding: .day, value: -period, to: Date()), match.completedAt < start { return false }
-            if let scoringMode, match.scoringMode != scoringMode { return false }
+            if let scoringMode, match.importMetadata?.scoringModeKnown == false || match.scoringMode != scoringMode { return false }
             if let outcome, match.outcome != outcome { return false }
             if let playerID {
                 guard let team = StatisticsEngine.team(for: playerID, in: match) else { return false }
@@ -107,10 +106,10 @@ struct MatchReviewView: View {
                     if !match.venue.isEmpty { Label(match.venue, systemImage: "mappin.and.ellipse").font(.headline) }
                     HStack {
                         MetricLine(value: match.duration.map(minutesText) ?? "—", title: sp("Duration", "Durata"))
-                        MetricLine(value: match.scoringMode.displayName, title: sp("Scoring", "Punteggio"))
+                        MetricLine(value: match.importMetadata?.scoringModeKnown == false ? sp("Not recorded", "Non registrato") : match.scoringMode.displayName, title: sp("Scoring", "Punteggio"))
                     }
                     VStack(alignment: .leading, spacing: 14) {
-                        SectionHeading(eyebrow: sp("The line-up", "La formazione"), title: sp("On court", "In campo"))
+                        SectionHeading(title: sp("On court", "In campo"))
                         ForEach([Team.teamA, .teamB], id: \.self) { team in
                             VStack(alignment: .leading, spacing: 10) {
                                 Text(team == .teamA ? sp("TEAM A", "SQUADRA A") : sp("TEAM B", "SQUADRA B")).font(.caption.weight(.bold)).tracking(1.5).foregroundStyle(CourtStyle.teal)
@@ -130,7 +129,7 @@ struct MatchReviewView: View {
                     }
                     if !match.events.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
-                            SectionHeading(eyebrow: sp("Point by point", "Punto dopo punto"), title: sp("Match timeline", "Cronologia partita"))
+                            SectionHeading(title: sp("Match timeline", "Cronologia partita"))
                             HStack {
                                 MetricLine(value: "\(match.events.count)", title: sp("Recorded points", "Punti registrati"))
                                 MetricLine(value: "\(match.events.filter(\.isDecidingPoint).count)", title: sp("Deciding points", "Punti decisivi"))
@@ -139,12 +138,17 @@ struct MatchReviewView: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionHeading(eyebrow: sp("Match information", "Informazioni partita"), title: sp("Details", "Dettagli"))
-                        Text(sp("Format", "Formato") + ": \(match.rules.setsToWin) " + sp("sets to win", "set per vincere") + ", \(match.rules.gamesPerSet) " + sp("games per set", "game per set")).font(.subheadline)
-                        Text(sp("Source", "Provenienza") + ": " + sourceName(match.source)).font(.subheadline).foregroundStyle(.secondary)
+                        SectionHeading(title: sp("Details", "Dettagli"))
+                        if match.importMetadata == nil { Text(sp("Format", "Formato") + ": \(match.rules.setsToWin) " + sp("sets to win", "set per vincere") + ", \(match.rules.gamesPerSet) " + sp("games per set", "game per set")).font(.subheadline) }
+                        Text(sp("Source", "Provenienza") + ": " + (match.importMetadata?.source ?? sourceName(match.source))).font(.subheadline).foregroundStyle(.secondary)
                         if match.source == .legacy { Text(sp("Historical summary: unrecorded points and set details are unavailable.", "Riepilogo storico: i punti e i dettagli dei set non registrati non sono disponibili.")).font(.caption).foregroundStyle(.secondary) }
                         if match.outcomeIsExplicit { Text(sp("Outcome entered explicitly", "Esito inserito esplicitamente")).font(.caption).foregroundStyle(.secondary) }
                         if !match.notes.isEmpty { Text(match.notes).padding(.top, 8) }
+                    }
+                    if match.importMetadata != nil {
+                        NavigationLink { ImportedRecordView(match: match, library: library) } label: {
+                            Label(sp("Source & date verification", "Fonte e verifica delle date"), systemImage: "doc.text.magnifyingglass")
+                        }.buttonStyle(.bordered)
                     }
                     Button(role: .destructive) { confirmsDeletion = true } label: { Label(sp("Delete match", "Elimina partita"), systemImage: "trash") }.padding(.top, 8)
                 }.padding(20)
@@ -165,6 +169,7 @@ struct MatchReviewView: View {
         case .watch: "Apple Watch"
         case .manual: sp("Manual entry", "Inserimento manuale")
         case .legacy: sp("Previous archive", "Archivio precedente")
+        case .imported: sp("Imported history", "Storico importato")
         }
     }
 }
