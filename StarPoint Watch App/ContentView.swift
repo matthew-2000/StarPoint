@@ -213,7 +213,7 @@ struct ContentView: View {
                 endActiveMatch()
                 if session.match == nil { savedMatch = nil; isSetupShown = true }
             }
-            Button(L10n.text(L10n.text("Cancel", "Annulla"), "Annulla"), role: .cancel) { }
+            Button(L10n.text("Cancel", "Annulla"), role: .cancel) { }
         } message: {
             Text(L10n.text("The current score will be saved as interrupted.", "Il punteggio corrente verrà salvato come partita interrotta."))
         }
@@ -273,7 +273,7 @@ struct ContentView: View {
         .disabled(session.match?.status != .active)
         .accessibilityLabel(L10n.text("Point for ", "Punto per ") + display.name)
         .accessibilityValue(display.pointsText)
-        .accessibilityHint("Adds one point for \(display.name)")
+        .accessibilityHint(L10n.text("Adds one point for ", "Aggiunge un punto a ") + display.name)
     }
 
     private func matchActionButton(
@@ -387,8 +387,8 @@ struct ContentView: View {
                 .minimumScaleFactor(0.65)
 
             HStack(spacing: 6) {
-                resumeMetric(title: "Pts", value: summary.pointsText)
-                resumeMetric(title: isCompact ? "Gms" : L10n.text("Games", "Game"), value: summary.gamesText)
+                resumeMetric(title: L10n.text("Pts", "Pti"), value: summary.pointsText)
+                resumeMetric(title: L10n.text("Games", "Game"), value: summary.gamesText)
                 resumeMetric(title: L10n.text("Sets", "Set"), value: summary.setsText)
             }
 

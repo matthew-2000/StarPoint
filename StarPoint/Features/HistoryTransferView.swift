@@ -23,7 +23,7 @@ struct HistoryTransferView: View {
                 }
             }
             Section(sp("Export history", "Esporta storico")) {
-                Text("\(library.players.count) " + sp("players", "giocatori") + " · \(library.matches.count) " + sp("matches", "partite"))
+                Text(playerCount(library.players.count) + " · " + matchCount(library.matches.count))
                 Picker(sp("File format", "Formato file"), selection: $exportFormat) {
                     Text("JSON").tag(HistoryImportFormat.json)
                     Text("CSV").tag(HistoryImportFormat.csv)

@@ -198,3 +198,7 @@ func localizedStorageMessage(_ message: String) -> String {
 func matchCount(_ count: Int) -> String {
     "\(count) " + sp(count == 1 ? "match" : "matches", count == 1 ? "partita" : "partite")
 }
+
+func playerCount(_ count: Int) -> String {
+    "\(count) " + sp(count == 1 ? "player" : "players", count == 1 ? "giocatore" : "giocatori")
+}

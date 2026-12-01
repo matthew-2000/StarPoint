@@ -7,7 +7,7 @@ struct PlayerDirectoryView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
-                Text("\(filtered.count) " + sp("players", "giocatori")).font(.subheadline).foregroundStyle(.secondary)
+                Text(playerCount(filtered.count)).font(.subheadline).foregroundStyle(.secondary)
                 Toggle(sp("Include archived players", "Includi giocatori archiviati"), isOn: $showArchived).font(.subheadline)
                 if filtered.isEmpty {
                     ContentUnavailableView(sp("No players yet", "Nessun giocatore"), systemImage: "person.2", description: Text(sp("Use + to add yourself and the people you play with.", "Usa + per aggiungere te e le persone con cui giochi.")))
@@ -183,7 +183,7 @@ struct RelationshipSection: View {
                                 PlayerAvatar(player: player, size: 40)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(player.displayName).font(.subheadline.weight(.semibold))
-                                    Text("\(relationship.played) " + sp("matches", "partite")).font(.caption).foregroundStyle(.secondary)
+                                    Text(matchCount(relationship.played)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer()
                                 Text("\(relationship.wins)–\(relationship.losses)").font(.subheadline.weight(.bold)).monospacedDigit()

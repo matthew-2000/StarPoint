@@ -16,7 +16,7 @@ struct MatchArchiveView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text("\(filtered.count) " + sp("matches", "partite")).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(matchCount(filtered.count)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     Button { showsFilters.toggle() } label: { Image(systemName: "line.3.horizontal.decrease").font(.title3).padding(12).background(CourtStyle.surface, in: Circle()) }
                         .accessibilityLabel(sp("Filter matches", "Filtra partite"))
                 }
