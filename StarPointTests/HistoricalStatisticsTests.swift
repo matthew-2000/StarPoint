@@ -37,4 +37,29 @@ final class HistoricalStatisticsTests: XCTestCase {
         let imports = StatisticsEngine.summary(playerID: player, matches: [match], filter: StatisticsFilter(source: .imported))
         XCTAssertEqual(imports.played, 1)
     }
+    func testCalendarEvidenceExcludesUnreviewedDatesButKeepsObservedTotals() throws {
+        var (match, player) = try sourceMatch()
+        match.importMetadata?.yearAssumed = true
+        match.importMetadata?.yearConfirmed = false
+        XCTAssertEqual(StatisticsEngine.summary(playerID: player, matches: [match]).played, 1)
+        XCTAssertTrue(StatisticsEngine.confirmedTrend(playerID: player, matches: [match]).isEmpty)
+        match.importMetadata?.yearConfirmed = true
+        XCTAssertEqual(StatisticsEngine.confirmedTrend(playerID: player, matches: [match]).first?.played, 1)
+        match.importMetadata?.reviewFlags.append("overlapping_displayed_time")
+        XCTAssertTrue(StatisticsEngine.confirmedTrend(playerID: player, matches: [match]).isEmpty)
+        match.importMetadata?.reviewFlags.append("overlap_reviewed")
+        XCTAssertEqual(StatisticsEngine.confirmedTrend(playerID: player, matches: [match]).first?.played, 1)
+        XCTAssertTrue(StatisticsEngine.confirmedTrend(playerID: player, matches: [match], filter: StatisticsFilter(source: .watch)).isEmpty)
+    }
+
+    func testUncertainCorrectedDateCannotResurrectConfirmedDuplicateInTrend() throws {
+        let (original, player) = try sourceMatch()
+        var corrected = original
+        corrected.updatedAt = original.updatedAt.addingTimeInterval(1)
+        corrected.importMetadata?.yearAssumed = true
+        corrected.importMetadata?.yearConfirmed = false
+        XCTAssertTrue(StatisticsEngine.confirmedTrend(playerID: player, matches: [corrected, original]).isEmpty)
+        XCTAssertEqual(StatisticsEngine.summary(playerID: player, matches: [corrected, original]).played, 1)
+    }
+
 }

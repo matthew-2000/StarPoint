@@ -23,13 +23,8 @@ struct PlayerDirectoryView: View {
                                 if player.isArchived { Text(sp("Archived", "Archiviato")).font(.caption).foregroundStyle(.secondary) }
                             }
                             Spacer()
-                            if let rating = library.competitive.player(player.id), rating.matches > 0 {
-                                VStack(alignment: .trailing, spacing: 4) {
-                                    Text("Rating").font(.caption).foregroundStyle(.secondary)
-                                    Text(rating.rating.formatted(.number.precision(.fractionLength(0)))).font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit()
-                                    Text(matchCount(rating.matches)).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
+                            let stats = StatisticsEngine.summary(playerID: player.id, matches: library.matches)
+                            Text(matchCount(stats.played)).font(.caption).foregroundStyle(.secondary)
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                         }.padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
                     }.buttonStyle(.plain)
@@ -124,31 +119,34 @@ struct PlayerProfileView: View {
                             if player.isOwner { Label(sp("Your profile", "Il tuo profilo"), systemImage: "star.fill").font(.caption.weight(.semibold)).foregroundStyle(CourtStyle.teal) }
                         }
                     }
-                    HStack {
-                        MetricLine(value: "\(stats.played)", title: sp("Played", "Giocate"))
-                        MetricLine(value: "\(stats.wins) / \(stats.losses)", title: sp("Wins / losses", "Vittorie / sconfitte"))
-                        MetricLine(value: percentage(stats.winRate), title: sp("Win rate", "Vittorie %"))
-                    }
-                    PlayerCompetitiveCard(library: library, playerID: playerID)
-                    Divider()
-                    SectionHeading(title: sp("Results", "Risultati"))
-                    HStack {
-                        MetricLine(value: stats.setMatchCount > 0 ? "\(stats.setsWon)–\(stats.setsLost)" : "—", title: sp("Sets won / lost", "Set vinti / persi"))
-                        MetricLine(value: stats.gameMatchCount > 0 ? "\(stats.gamesWon)–\(stats.gamesLost)" : "—", title: sp("Games won / lost", "Game vinti / persi"))
-                    }
-                    if stats.pointMatchCount > 0 {
-                        HStack {
-                            MetricLine(value: "\(stats.pointsWon)–\(stats.pointsLost)", title: sp("Points won / lost", "Punti vinti / persi"))
-                            MetricLine(value: "\(stats.pointMatchCount)", title: sp("Point-recorded matches", "Partite con punti"))
+                    VStack(alignment: .leading, spacing: 14) {
+                        SectionHeading(title: sp("Recorded results", "Risultati registrati"))
+                        Text(matchCount(stats.played) + " · " + sp("All time", "Tutto lo storico")).font(.subheadline).foregroundStyle(.secondary)
+                        ViewThatFits(in: .horizontal) {
+                            HStack {
+                                MetricLine(value: percentage(stats.winRate), title: sp("Wins", "Vittorie"))
+                                MetricLine(value: "\(stats.wins) / \(stats.decided)", title: sp("Known outcomes", "Esiti noti"))
+                            }
+                            VStack(alignment: .leading, spacing: 12) {
+                                MetricLine(value: percentage(stats.winRate), title: sp("Wins", "Vittorie"))
+                                MetricLine(value: "\(stats.wins) / \(stats.decided)", title: sp("Known outcomes", "Esiti noti"))
+                            }
+                        }
+                        RecentFormView(form: stats.recentForm)
+                        NavigationLink { AnalyticsView(library: library, playerID: playerID) } label: {
+                            Label(sp("Results, partners & opponents", "Risultati, compagni e avversari"), systemImage: "chart.bar.xaxis")
+                                .frame(minHeight: 44)
                         }
                     }
-                    RecentFormView(form: stats.recentForm)
-                    HStack {
-                        MetricLine(value: "\(stats.bestWinStreak)", title: sp("Best winning streak", "Migliore serie"))
-                        MetricLine(value: stats.averageDuration.map(minutesText) ?? "—", title: sp("Average duration", "Durata media"))
-                    }
-                    RelationshipSection(library: library, playerID: playerID, partners: true)
-                    RelationshipSection(library: library, playerID: playerID, partners: false)
+                    NavigationLink {
+                        PlayerRatingDetail(library: library, playerID: playerID)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(sp("Estimated strength", "Forza stimata"), systemImage: "chart.xyaxis.line").font(.headline)
+                            Text(sp("Internal rating, uncertainty and evidence over time", "Rating interno, incertezza ed evidenze nel tempo")).font(.subheadline).foregroundStyle(.secondary)
+                        }.frame(maxWidth: .infinity, minHeight: 60, alignment: .leading).padding(16)
+                            .background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+                    }.buttonStyle(.plain)
                     if !player.notes.isEmpty { Text(player.notes).font(.body).foregroundStyle(.secondary) }
                     SectionHeading(title: sp("History", "Storico"))
                     let history = library.sortedMatches.filter { $0.participants.contains(where: { $0.playerID == playerID }) }
@@ -164,35 +162,5 @@ struct PlayerProfileView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(sp("Edit", "Modifica")) { if let player { editor = .player(player) } } } }
         .sheet(item: $editor) { _ in NavigationStack { PlayerEditorView(library: library, existing: player) } }
-    }
-}
-
-struct RelationshipSection: View {
-    let library: LibraryModel
-    let playerID: UUID
-    let partners: Bool
-    var body: some View {
-        let relationships = partners ? StatisticsEngine.partners(playerID: playerID, matches: library.matches) : StatisticsEngine.opponents(playerID: playerID, matches: library.matches)
-        if !relationships.isEmpty {
-            VStack(alignment: .leading, spacing: 14) {
-                SectionHeading(title: partners ? sp("Partners", "Compagni") : sp("Head-to-head", "Confronti diretti"))
-                ForEach(relationships, id: \.playerID) { relationship in
-                    if let player = library.players.first(where: { $0.id == relationship.playerID }) {
-                        NavigationLink { PlayerProfileView(library: library, playerID: player.id) } label: {
-                            HStack(spacing: 12) {
-                                PlayerAvatar(player: player, size: 40)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(player.displayName).font(.subheadline.weight(.semibold))
-                                    Text("\(relationship.played) " + sp("matches", "partite")).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Text("\(relationship.wins)–\(relationship.losses)").font(.subheadline.weight(.bold)).monospacedDigit()
-                                Text(percentage(relationship.winRate)).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }.buttonStyle(.plain)
-                    }
-                }
-            }
-        }
     }
 }

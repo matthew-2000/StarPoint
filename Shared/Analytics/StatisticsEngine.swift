@@ -314,6 +314,14 @@ enum StatisticsEngine {
         return summary(playerID: player, matches: selected, filter: filter)
     }
 
+    /// Calendar comparisons require reviewed chronology. Resolve corrections before
+    /// excluding uncertain dates so an older confirmed duplicate cannot reappear.
+    /// Descriptive totals continue to include those records.
+    static func confirmedTrend(playerID: UUID, matches: [CompletedMatch], filter: StatisticsFilter = StatisticsFilter(), calendar: Calendar = .current) -> [PerformancePeriod] {
+        let confirmed = uniqueMatches(matches).filter { $0.importMetadata?.chronologyUncertain != true }
+        return trend(playerID: playerID, matches: confirmed, filter: filter, calendar: calendar)
+    }
+
     static func trend(playerID: UUID, matches: [CompletedMatch], filter: StatisticsFilter = StatisticsFilter(), calendar: Calendar = .current) -> [PerformancePeriod] {
         let selected = self.matches(playerID: playerID, matches: matches, filter: filter)
         let grouped = Dictionary(grouping: selected) { calendar.dateInterval(of: .month, for: $0.completedAt)?.start ?? $0.completedAt }

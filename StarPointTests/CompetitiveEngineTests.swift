@@ -82,8 +82,21 @@ final class CompetitiveEngineTests: XCTestCase {
         var interrupted = record(winner: .unknown); interrupted.status = .interrupted
         let report = CompetitiveEngine.analyze(players: players, matches: [valid, guest, repeated, planned, interrupted, record(winner: .draw), record(winner: .unknown)])
         XCTAssertEqual(report.eligibleMatches, 1)
+        XCTAssertEqual(report.eligibleMatchIDs, [valid.id], "Source navigation must use exactly the model evidence")
         XCTAssertEqual(report.excludedMatches, 6)
         XCTAssertEqual(report.player(ids[0])!.matches, 1)
+    }
+
+    func testEvidenceLinksResolveCorrectionBeforeEligibility() {
+        let original = record()
+        var corrected = original
+        corrected.status = .cancelled
+        corrected.outcome = .unknown
+        corrected.updatedAt = original.updatedAt.addingTimeInterval(1)
+        let report = CompetitiveEngine.analyze(players: players, matches: [corrected, original])
+        XCTAssertTrue(report.eligibleMatchIDs.isEmpty)
+        XCTAssertEqual(report.eligibleMatches, 0)
+        XCTAssertEqual(report.excludedMatches, 1)
     }
 
     func testScoresNeverDoubleCountMatchEvidence() {
