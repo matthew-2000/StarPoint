@@ -65,6 +65,7 @@ struct CompetitiveReport {
     var players: [CompetitivePlayerRating]
     var pairs: [CompetitivePairRating]
     var eligibleMatches: Int
+    var eligibleMatchIDs: [UUID]
     var excludedMatches: Int
     var validation: CompetitiveValidation
     fileprivate var posterior: CompetitiveEngine.Posterior
@@ -228,7 +229,7 @@ enum CompetitiveEngine {
             }
         }
         playerRatings.sort { $0.rating == $1.rating ? $0.id.uuidString < $1.id.uuidString : $0.rating > $1.rating }
-        return CompetitiveReport(players: playerRatings, pairs: pairRatings, eligibleMatches: observations.count,
+        return CompetitiveReport(players: playerRatings, pairs: pairRatings, eligibleMatches: observations.count, eligibleMatchIDs: observations.map { $0.match.id },
             excludedMatches: unique.count - observations.count, validation: validation, posterior: posterior)
     }
 

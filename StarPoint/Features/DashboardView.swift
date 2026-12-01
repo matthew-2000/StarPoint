@@ -20,7 +20,7 @@ struct DashboardView: View {
                         Text("\(stats.wins) " + sp("wins from", "vittorie su") + " \(stats.decided) " + sp("matches with a known outcome", "partite con esito noto")).font(.caption).foregroundStyle(.secondary)
                     }
                     VStack(alignment: .leading, spacing: 16) {
-                        Text(sp("Recent results", "Ultimi risultati")).font(.title3.weight(.bold))
+                        Text(sp("Recent outcomes", "Esiti recenti")).font(.title3.weight(.bold))
                         RecentFormView(form: stats.recentForm)
                     }
                 } else {
@@ -29,6 +29,12 @@ struct DashboardView: View {
                         Text(sp("Create your player profile to see your results and matches with partners.", "Crea il tuo profilo per vedere i tuoi risultati e le partite con i compagni."))
                             .foregroundStyle(.secondary)
                         Button(action: onOwner) { Label(sp("Create my profile", "Crea il mio profilo"), systemImage: "person.crop.circle.badge.plus") }.buttonStyle(.bordered)
+                    }
+                }
+                if let owner = library.owner {
+                    NavigationLink { AnalyticsView(library: library, playerID: owner.id) } label: {
+                        Label(sp("Explore my results", "Analizza i miei risultati"), systemImage: "chart.bar.xaxis")
+                            .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                     }
                 }
                 CompetitivePortal(library: library)
@@ -61,11 +67,6 @@ struct DashboardView: View {
 
     private var hero: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(sp("Your padel", "Il tuo padel")).font(.system(.title2, design: .rounded, weight: .bold))
-                Spacer()
-                if let owner = library.owner { Text(owner.firstName).font(.subheadline.weight(.semibold)).foregroundStyle(CourtStyle.lime) }
-            }.foregroundStyle(.white)
             Button(action: onNewMatch) { Label(sp("New match", "Nuova partita"), systemImage: "plus") }.buttonStyle(CourtButtonStyle())
         }
         .padding(20)
@@ -82,12 +83,12 @@ struct RecentFormView: View {
     let form: [MatchOutcome]
     var body: some View {
         if form.isEmpty {
-            Text(sp("Your completed results will build your form here.", "I risultati completati mostreranno qui la tua forma."))
+            Text(sp("No recorded results yet.", "Nessun risultato registrato."))
                 .font(.subheadline).foregroundStyle(.secondary)
         } else {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 34, maximum: 44), spacing: 8)], alignment: .leading, spacing: 8) {
-                ForEach(Array(form.suffix(8).enumerated()), id: \.offset) { _, outcome in
-                    Text(outcome == .teamA ? sp("W", "V") : outcome == .teamB ? sp("L", "S") : outcome == .draw ? "=" : "·")
+                ForEach(Array(form.suffix(6).enumerated()), id: \.offset) { _, outcome in
+                    Text(outcome == .teamA ? sp("W", "V") : outcome == .teamB ? sp("L", "S") : outcome == .draw ? "=" : "?")
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                         .frame(minWidth: 34, minHeight: 38)
                         .background(outcome == .teamA ? CourtStyle.tealFill : Color.secondary.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
@@ -95,7 +96,9 @@ struct RecentFormView: View {
                         .accessibilityLabel(outcome == .teamA ? sp("Win", "Vittoria") : outcome == .teamB ? sp("Loss", "Sconfitta") : outcome == .draw ? sp("Draw", "Pareggio") : sp("No known outcome", "Esito non noto"))
                 }
             }
-            .accessibilityLabel(sp("Recent results, oldest to newest", "Risultati recenti, dal meno recente"))
+            .accessibilityLabel(sp("Recent matches, oldest to newest", "Partite recenti, dalla meno recente"))
+            Text(sp("Oldest → newest", "Meno recente → più recente"))
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 }
