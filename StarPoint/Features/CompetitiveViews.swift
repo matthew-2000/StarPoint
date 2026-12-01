@@ -70,7 +70,7 @@ struct PlayerCompetitiveCard: View {
                 PointMark(x: .value(sp("Date", "Data"), point.date), y: .value("Rating", point.rating)).symbolSize(14).foregroundStyle(CourtStyle.teal)
             }
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated)) } }
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(appLocale)) } }
             .frame(height: 170)
             .accessibilityLabel(sp("Sequential rating estimates with 95 percent uncertainty intervals", "Stime cronologiche del rating con intervalli di incertezza al 95 per cento"))
             Text(sp("Line: rating estimate · band: approximate 95% interval. Each estimate uses only results available by that date. This is changing evidence, not proof of improvement.", "Linea: rating stimato · fascia: intervallo approssimato al 95%. Ogni stima usa solo i risultati disponibili a quella data. Le evidenze cambiano: non è una prova di miglioramento.")).font(.caption).foregroundStyle(.secondary)

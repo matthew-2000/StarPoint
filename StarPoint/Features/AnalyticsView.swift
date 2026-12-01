@@ -330,7 +330,7 @@ private struct ObservedTrendView: View {
                     ForEach(periods.reversed()) { item in
                         NavigationLink { StatisticMatchList(library: library, ids: item.statistics.matchIDs) } label: {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(item.date.formatted(.dateTime.month(.wide).year())).font(.headline)
+                                Text(item.date.formatted(.dateTime.month(.wide).year().locale(appLocale))).font(.headline)
                                 Text(percentage(item.winRate) + " · \(item.wins)/\(item.statistics.decided) " + sp("wins / known outcomes", "vittorie / esiti noti")).font(.subheadline).monospacedDigit()
                                 Text(matchCount(item.played)).font(.caption).foregroundStyle(.secondary)
                             }.frame(maxWidth: .infinity, alignment: .leading).padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 18))

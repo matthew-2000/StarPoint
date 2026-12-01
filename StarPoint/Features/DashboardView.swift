@@ -74,7 +74,7 @@ struct DashboardView: View {
                         .font(.system(.title2, design: .rounded, weight: .bold))
                         .foregroundStyle(.white)
                     if let last = recentMatches.first(where: { $0.status == .complete }) {
-                        Text(sp("Last match", "Ultima partita") + " · " + last.completedAt.formatted(.relative(presentation: .named)))
+                        Text(sp("Last match", "Ultima partita") + " · " + last.completedAt.formatted(.relative(presentation: .named).locale(appLocale)))
                             .font(.subheadline).foregroundStyle(.white.opacity(0.7))
                     }
                 }

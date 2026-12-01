@@ -47,7 +47,7 @@ struct MatchArchiveView: View {
                         }
                     } header: {
                         HStack {
-                            Text(group.month, format: .dateTime.month(.wide).year())
+                            Text(group.month, format: .dateTime.month(.wide).year().locale(appLocale))
                                 .font(.system(.headline, design: .rounded, weight: .bold))
                             Spacer()
                             Text(matchCount(group.matches.count)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
@@ -145,7 +145,7 @@ struct MatchReviewView: View {
             if let match {
                 VStack(alignment: .leading, spacing: 26) {
                     MatchScoreboard(match: match, perspectivePlayerID: library.owner?.id)
-                    Text(match.completedAt, format: .dateTime.day().month(.wide).year().hour().minute())
+                    Text(match.completedAt, format: .dateTime.day().month(.wide).year().hour().minute().locale(appLocale))
                         .font(.subheadline).foregroundStyle(.secondary)
                     if match.status == .planned {
                         Button { library.configureWatch(match) } label: { Label(sp("Prepare Apple Watch", "Prepara Apple Watch"), systemImage: "applewatch") }.buttonStyle(CourtButtonStyle())
@@ -256,7 +256,7 @@ struct PointTimelineView: View {
                                 if entry.isDecidingPoint { Label(sp("Deciding point", "Punto decisivo"), systemImage: "sparkle").font(.caption).foregroundStyle(CourtStyle.teal) }
                             }
                             Spacer(minLength: 0)
-                            Text(entry.timestamp, format: .dateTime.hour().minute()).font(.caption).foregroundStyle(.secondary)
+                            Text(entry.timestamp, format: .dateTime.hour().minute().locale(appLocale)).font(.caption).foregroundStyle(.secondary)
                         }.padding(.vertical, 5).accessibilityElement(children: .combine)
                     }
                 }

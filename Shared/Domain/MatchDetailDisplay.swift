@@ -59,6 +59,7 @@ struct MatchDetailDisplay: Equatable {
 private extension DateFormatter {
     static let matchDetailDisplay: DateFormatter = {
         let formatter = DateFormatter()
+        formatter.locale = L10n.locale
         formatter.dateStyle = .long
         formatter.timeStyle = .short
         return formatter

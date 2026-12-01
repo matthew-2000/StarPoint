@@ -21,6 +21,7 @@ struct CompletedMatchDisplay: Equatable, Identifiable {
 private extension DateFormatter {
     static let completedMatchDisplay: DateFormatter = {
         let formatter = DateFormatter()
+        formatter.locale = L10n.locale
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         return formatter

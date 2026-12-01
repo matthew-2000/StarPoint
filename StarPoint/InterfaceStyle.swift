@@ -2,6 +2,9 @@ import SwiftUI
 
 func sp(_ english: String, _ italian: String) -> String { L10n.text(english, italian) }
 
+/// Formatting locale matching the language chosen by L10n, so dates follow the Italian/English copy.
+var appLocale: Locale { L10n.locale }
+
 enum CourtStyle {
     static let ink = Color(red: 0.045, green: 0.16, blue: 0.17)
     static let lime = Color(red: 0.80, green: 0.96, blue: 0.29)
@@ -115,7 +118,7 @@ struct MatchScoreboard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 10 : 20) {
             HStack {
-                Text(match.completedAt, format: .dateTime.day().month(.abbreviated).year()).font(.caption.weight(.semibold))
+                Text(match.completedAt, format: .dateTime.day().month(.abbreviated).year().locale(appLocale)).font(.caption.weight(.semibold))
                 Spacer()
                 if let result = personalResult {
                     PersonalResultBadge(result: result)

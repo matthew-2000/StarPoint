@@ -137,7 +137,7 @@ private struct HistoryImportPreviewView: View {
                 ForEach(preview.matches) { match in
                     NavigationLink { ImportedRecordView(match: match) } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(match.completedAt, format: .dateTime.day().month(.abbreviated).year()).font(.caption).foregroundStyle(.secondary)
+                            Text(match.completedAt, format: .dateTime.day().month(.abbreviated).year().locale(appLocale)).font(.caption).foregroundStyle(.secondary)
                             Text(match.teamAName + " / " + match.teamBName).font(.subheadline.weight(.semibold))
                             Text(match.sets.map { "\($0.teamAGames)–\($0.teamBGames)" }.joined(separator: "  ")).monospacedDigit()
                             Text(match.outcome == .teamA ? sp("Team A wins", "Vince squadra A") : match.outcome == .teamB ? sp("Team B wins", "Vince squadra B") : sp("No recorded winner", "Nessun vincitore registrato")).font(.caption)
@@ -240,7 +240,7 @@ struct ImportedRecordView: View {
                     }
                 }
                 Section(sp("Dates and review", "Date e verifica")) {
-                    Text(match.completedAt, format: .dateTime.day().month(.wide).year())
+                    Text(match.completedAt, format: .dateTime.day().month(.wide).year().locale(appLocale))
                     if let start = metadata.displayedStart {
                         LabeledContent(sp("Displayed interval", "Intervallo mostrato"), value: start + "–" + (metadata.displayedEnd ?? "?"))
                     }
