@@ -510,7 +510,7 @@ struct StatisticMatchList: View {
                 Text(matchCount(matches.count)).font(.subheadline).foregroundStyle(.secondary)
                 if matches.isEmpty { ContentUnavailableView(sp("No matches in this selection", "Nessuna partita nella selezione"), systemImage: "tennisball") }
                 ForEach(matches) { match in
-                    NavigationLink { MatchReviewView(library: library, matchID: match.id) } label: { MatchScoreboard(match: match, compact: true) }.buttonStyle(.plain)
+                    NavigationLink { MatchReviewView(library: library, matchID: match.id) } label: { MatchScoreboard(match: match, compact: true, perspectivePlayerID: library.owner?.id) }.buttonStyle(.plain)
                 }
             }.padding(20)
         }.background(CourtStyle.background).navigationTitle(sp("Source matches", "Partite di origine")).navigationBarTitleDisplayMode(.inline)

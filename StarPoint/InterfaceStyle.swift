@@ -110,16 +110,24 @@ func percentage(_ value: Double?) -> String {
 struct MatchScoreboard: View {
     let match: CompletedMatch
     var compact = false
+    /// When set, the card states the result from this player's side (usually the owner).
+    var perspectivePlayerID: UUID? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 10 : 20) {
             HStack {
                 Text(match.completedAt, format: .dateTime.day().month(.abbreviated).year()).font(.caption.weight(.semibold))
                 Spacer()
-                Text(match.status.localizedName).font(.caption.weight(.semibold))
+                if let result = personalResult {
+                    PersonalResultBadge(result: result)
+                } else {
+                    Text(match.status.localizedName).font(.caption.weight(.semibold))
+                }
             }.foregroundStyle(.secondary)
             scoreRow(match.teamAName, score: match.teamASets, won: match.outcome == .teamA)
             scoreRow(match.teamBName, score: match.teamBSets, won: match.outcome == .teamB)
-            if !match.sets.isEmpty {
+            if !match.sets.isEmpty && !compact {
+                SetTable(match: match)
+            } else if !match.sets.isEmpty {
                 HStack(spacing: 12) {
                     ForEach(Array(match.sets.enumerated()), id: \.offset) { _, set in
                         Text("\(set.teamAGames)–\(set.teamBGames)")
@@ -142,6 +150,16 @@ struct MatchScoreboard: View {
         .padding(compact ? 18 : 24)
         .background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 24))
         .accessibilityElement(children: .combine)
+    }
+
+    private var personalResult: PersonalResult? {
+        guard let perspectivePlayerID, match.status == .complete,
+              let team = StatisticsEngine.team(for: perspectivePlayerID, in: match) else { return nil }
+        switch match.outcome {
+        case .draw: return .draw
+        case .unknown: return nil
+        default: return match.outcome.winner == team ? .win : .loss
+        }
     }
 
     private func scoreRow(_ name: String, score: Int, won: Bool) -> some View {
@@ -201,4 +219,75 @@ func matchCount(_ count: Int) -> String {
 
 func playerCount(_ count: Int) -> String {
     "\(count) " + sp(count == 1 ? "player" : "players", count == 1 ? "giocatore" : "giocatori")
+}
+
+enum PersonalResult { case win, loss, draw }
+
+/// Personal outcome chip: always text plus symbol, colour only reinforces it.
+struct PersonalResultBadge: View {
+    let result: PersonalResult
+    var body: some View {
+        Label(title, systemImage: symbol)
+            .font(.caption.weight(.bold))
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .foregroundStyle(foreground)
+            .background(background, in: Capsule())
+    }
+    private var title: String {
+        switch result {
+        case .win: sp("Win", "Vittoria")
+        case .loss: sp("Loss", "Sconfitta")
+        case .draw: sp("Draw", "Pareggio")
+        }
+    }
+    private var symbol: String {
+        switch result {
+        case .win: "checkmark.circle.fill"
+        case .loss: "xmark.circle"
+        case .draw: "equal.circle"
+        }
+    }
+    private var foreground: Color { result == .win ? CourtStyle.ink : .primary }
+    private var background: Color { result == .win ? CourtStyle.lime : Color.secondary.opacity(0.15) }
+}
+
+/// Scoreboard-style grid: one column per set, tie-break points as superscript-like captions.
+struct SetTable: View {
+    let match: CompletedMatch
+    var body: some View {
+        Grid(alignment: .center, horizontalSpacing: 6, verticalSpacing: 6) {
+            GridRow {
+                Text("").gridColumnAlignment(.leading)
+                ForEach(Array(match.sets.enumerated()), id: \.offset) { index, _ in
+                    Text(sp("Set", "Set") + " \(index + 1)").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+                }
+            }
+            row(.teamA, name: match.teamAName)
+            row(.teamB, name: match.teamBName)
+        }
+        .padding(12)
+        .background(CourtStyle.background, in: RoundedRectangle(cornerRadius: 16))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(sp("Set scores", "Punteggi dei set"))
+        .accessibilityValue(match.sets.enumerated().map { index, set in
+            sp("Set", "Set") + " \(index + 1): \(set.teamAGames)–\(set.teamBGames)"
+        }.joined(separator: ", "))
+    }
+
+    private func row(_ team: Team, name: String) -> some View {
+        GridRow {
+            Text(name).font(.caption.weight(.semibold)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(Array(match.sets.enumerated()), id: \.offset) { _, set in
+                let games = team == .teamA ? set.teamAGames : set.teamBGames
+                let other = team == .teamA ? set.teamBGames : set.teamAGames
+                let tieBreak = team == .teamA ? set.teamATieBreakPoints : set.teamBTieBreakPoints
+                HStack(alignment: .firstTextBaseline, spacing: 1) {
+                    Text("\(games)").font(.system(.title3, design: .rounded, weight: games > other ? .black : .medium)).monospacedDigit()
+                    if let tieBreak { Text("\(tieBreak)").font(.caption2.weight(.semibold)).foregroundStyle(.secondary) }
+                }
+                .frame(minWidth: 40, minHeight: 36)
+                .background(games > other ? CourtStyle.teal.opacity(0.16) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
 }

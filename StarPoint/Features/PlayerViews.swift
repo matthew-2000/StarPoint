@@ -152,7 +152,7 @@ struct PlayerProfileView: View {
                     let history = library.sortedMatches.filter { $0.participants.contains(where: { $0.playerID == playerID }) }
                     if history.isEmpty { ContentUnavailableView(sp("No matches yet", "Nessuna partita"), systemImage: "tennisball") }
                     ForEach(history) { match in
-                        NavigationLink { MatchReviewView(library: library, matchID: match.id) } label: { MatchScoreboard(match: match, compact: true) }.buttonStyle(.plain)
+                        NavigationLink { MatchReviewView(library: library, matchID: match.id) } label: { MatchScoreboard(match: match, compact: true, perspectivePlayerID: playerID) }.buttonStyle(.plain)
                     }
                 }.padding(20)
             }

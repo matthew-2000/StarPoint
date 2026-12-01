@@ -13,19 +13,50 @@ struct MatchArchiveView: View {
     @State private var showsFilters = false
 
     var body: some View {
+        let matches = filtered
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text(matchCount(filtered.count)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                    Button { showsFilters.toggle() } label: { Image(systemName: "line.3.horizontal.decrease").font(.title3).padding(12).background(CourtStyle.surface, in: Circle()) }
-                        .accessibilityLabel(sp("Filter matches", "Filtra partite"))
+            LazyVStack(alignment: .leading, spacing: 16, pinnedViews: [.sectionHeaders]) {
+                HStack(spacing: 12) {
+                    Text(matchCount(matches.count)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Spacer()
+                    if activeFilterCount > 0 {
+                        Button(sp("Clear", "Azzera"), action: clearFilters)
+                            .font(.subheadline.weight(.semibold))
+                            .accessibilityLabel(sp("Clear filters", "Azzera filtri"))
+                    }
+                    Button { withAnimation(.snappy) { showsFilters.toggle() } } label: {
+                        Label(activeFilterCount > 0 ? sp("Filters", "Filtri") + " · \(activeFilterCount)" : sp("Filters", "Filtri"),
+                              systemImage: "line.3.horizontal.decrease")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 14).padding(.vertical, 10)
+                            .foregroundStyle(activeFilterCount > 0 ? CourtStyle.ink : Color.primary)
+                            .background(activeFilterCount > 0 ? CourtStyle.lime : CourtStyle.surface, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(sp("Filter matches", "Filtra partite"))
+                    .accessibilityValue(activeFilterCount > 0 ? "\(activeFilterCount) " + sp("active", "attivi") : sp("None active", "Nessuno attivo"))
                 }
                 if showsFilters { filters }
-                if filtered.isEmpty {
+                if matches.isEmpty {
                     ContentUnavailableView(sp("No matches found", "Nessuna partita trovata"), systemImage: "tennisball", description: Text(sp("Add a match with +, or change your filters.", "Aggiungi una partita con + oppure modifica i filtri.")))
                 }
-                ForEach(filtered) { match in
-                    NavigationLink { MatchReviewView(library: library, matchID: match.id) } label: { MatchScoreboard(match: match, compact: true) }.buttonStyle(.plain)
+                ForEach(monthGroups(matches), id: \.month) { group in
+                    Section {
+                        ForEach(group.matches) { match in
+                            NavigationLink { MatchReviewView(library: library, matchID: match.id) } label: { MatchScoreboard(match: match, compact: true, perspectivePlayerID: library.owner?.id) }.buttonStyle(.plain)
+                        }
+                    } header: {
+                        HStack {
+                            Text(group.month, format: .dateTime.month(.wide).year())
+                                .font(.system(.headline, design: .rounded, weight: .bold))
+                            Spacer()
+                            Text(matchCount(group.matches.count)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        }
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
+                        .background(CourtStyle.background)
+                        .accessibilityAddTraits(.isHeader)
+                    }
                 }
             }.padding(20)
         }
@@ -61,6 +92,25 @@ struct MatchArchiveView: View {
         }
         .padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
     }
+    private var activeFilterCount: Int {
+        [period != 0, playerID != nil, partnerID != nil, opponentID != nil, outcome != nil, scoringMode != nil].filter { $0 }.count
+    }
+
+    private func clearFilters() {
+        period = 0; playerID = nil; partnerID = nil; opponentID = nil; outcome = nil; scoringMode = nil
+    }
+
+    private func monthGroups(_ matches: [CompletedMatch]) -> [(month: Date, matches: [CompletedMatch])] {
+        let calendar = Calendar.current
+        var groups: [(month: Date, matches: [CompletedMatch])] = []
+        for match in matches {
+            let month = calendar.date(from: calendar.dateComponents([.year, .month], from: match.completedAt)) ?? match.completedAt
+            if groups.last?.month == month { groups[groups.count - 1].matches.append(match) }
+            else { groups.append((month, [match])) }
+        }
+        return groups
+    }
+
     private func playerPicker(_ title: String, selection: Binding<UUID?>) -> some View {
         Picker(title, selection: selection) {
             Text(sp("Any", "Qualsiasi")).tag(UUID?.none)
@@ -94,7 +144,7 @@ struct MatchReviewView: View {
         ScrollView {
             if let match {
                 VStack(alignment: .leading, spacing: 26) {
-                    MatchScoreboard(match: match)
+                    MatchScoreboard(match: match, perspectivePlayerID: library.owner?.id)
                     Text(match.completedAt, format: .dateTime.day().month(.wide).year().hour().minute())
                         .font(.subheadline).foregroundStyle(.secondary)
                     if match.status == .planned {
