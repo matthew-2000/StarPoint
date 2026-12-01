@@ -430,3 +430,69 @@ final class ScoreEngineTests: XCTestCase {
         }
     }
 }
+
+final class PressurePointTests: XCTestCase {
+    private func play(_ team: Team, _ count: Int, in match: inout Match) {
+        for _ in 0..<count { ScoreEngine.addPoint(to: team, in: &match) }
+    }
+
+    func testNoPressurePointAtStartOfMatch() {
+        XCTAssertNil(ScoreEngine.pressurePoint(for: Match.new()))
+    }
+
+    func testSetPointAtFortyWhenLeadingFiveGamesToFour() {
+        var match = Match.new(scoringMode: .goldenPoint)
+        play(.teamA, 4 * 5, in: &match)
+        play(.teamB, 4 * 4, in: &match)
+        XCTAssertEqual(match.teamA.games, 5)
+        XCTAssertEqual(match.teamB.games, 4)
+        XCTAssertNil(ScoreEngine.pressurePoint(for: match))
+        play(.teamA, 3, in: &match)
+        XCTAssertEqual(ScoreEngine.pressurePoint(for: match), .setPoint(.teamA))
+        XCTAssertEqual(ScoreDisplay(match: match).pressurePoint, .setPoint(.teamA))
+    }
+
+    func testMatchPointInFinalSetAndClearedAfterMatchEnds() {
+        var match = Match.new(scoringMode: .goldenPoint, rules: MatchRules(gamesPerSet: 4, setsToWin: 1, tieBreakAt: 4))
+        play(.teamB, 4 * 3, in: &match)
+        play(.teamB, 3, in: &match)
+        XCTAssertEqual(ScoreEngine.pressurePoint(for: match), .matchPoint(.teamB))
+        play(.teamB, 1, in: &match)
+        XCTAssertEqual(match.status, .complete)
+        XCTAssertNil(ScoreEngine.pressurePoint(for: match))
+    }
+
+    func testGoldenPointAtFortyAllCanBeMatchPointForTheLeaderOnly() {
+        var match = Match.new(scoringMode: .goldenPoint, rules: MatchRules(gamesPerSet: 4, setsToWin: 1, tieBreakAt: 4))
+        play(.teamA, 4 * 3, in: &match)
+        play(.teamB, 4 * 3, in: &match)
+        play(.teamA, 3, in: &match)
+        play(.teamB, 3, in: &match)
+        XCTAssertNil(ScoreEngine.pressurePoint(for: match), "3-3 at 40-40: winning the game does not close the set")
+        play(.teamA, 1, in: &match)
+        play(.teamA, 3, in: &match)
+        play(.teamB, 3, in: &match)
+        XCTAssertEqual(ScoreEngine.pressurePoint(for: match), .matchPoint(.teamA))
+    }
+
+    func testTieBreakSetPointRequiresTargetAndMargin() {
+        var match = Match.new(scoringMode: .goldenPoint)
+        for _ in 0..<6 { play(.teamA, 4, in: &match); play(.teamB, 4, in: &match) }
+        XCTAssertTrue(ScoreEngine.isTieBreak(in: match))
+        play(.teamA, 6, in: &match)
+        play(.teamB, 5, in: &match)
+        XCTAssertEqual(ScoreEngine.pressurePoint(for: match), .setPoint(.teamA))
+        play(.teamB, 1, in: &match)
+        XCTAssertNil(ScoreEngine.pressurePoint(for: match))
+    }
+
+    func testPressurePointDoesNotMutateMatch() {
+        var match = Match.new(scoringMode: .goldenPoint, rules: MatchRules(gamesPerSet: 4, setsToWin: 1, tieBreakAt: 4))
+        play(.teamA, 4 * 3 + 3, in: &match)
+        let before = match
+        _ = ScoreEngine.pressurePoint(for: match)
+        XCTAssertEqual(match.events.count, before.events.count)
+        XCTAssertEqual(match.teamA, before.teamA)
+        XCTAssertEqual(match.history.count, before.history.count)
+    }
+}

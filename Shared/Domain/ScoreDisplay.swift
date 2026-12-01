@@ -7,8 +7,10 @@ struct ScoreDisplay: Equatable {
     var gamesText: String
     var setsText: String
     var canUndo: Bool
+    var pressurePoint: ScoreEngine.PressurePoint?
 
     init(match: Match) {
+        pressurePoint = ScoreEngine.pressurePoint(for: match)
         statusText = Self.statusText(for: match)
         teamA = TeamScoreDisplay(name: match.teamAName, pointsText: ScoreEngine.isTieBreak(in: match) ? String(match.teamA.points) : ScoreEngine.pointText(for: match.teamA))
         teamB = TeamScoreDisplay(name: match.teamBName, pointsText: ScoreEngine.isTieBreak(in: match) ? String(match.teamB.points) : ScoreEngine.pointText(for: match.teamB))

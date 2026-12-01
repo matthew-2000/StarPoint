@@ -9,6 +9,30 @@ enum ScoreEngine {
         case starPoint
     }
 
+    /// A point that would close the current set or the whole match if won by `team`.
+    enum PressurePoint: Equatable {
+        case setPoint(Team)
+        case matchPoint(Team)
+
+        var team: Team {
+            switch self {
+            case let .setPoint(team), let .matchPoint(team): team
+            }
+        }
+    }
+
+    /// Derived only from the rules: simulates the next point for each team on a copy of the match.
+    static func pressurePoint(for match: Match) -> PressurePoint? {
+        guard match.status == .active else { return nil }
+        for team in [Team.teamA, .teamB] {
+            var next = match
+            addPoint(to: team, in: &next)
+            if next.status == .complete { return .matchPoint(team) }
+            if next.setResults.count > match.setResults.count { return .setPoint(team) }
+        }
+        return nil
+    }
+
     static func addPoint(to team: Team, in match: inout Match) {
         guard match.status == .active else { return }
 

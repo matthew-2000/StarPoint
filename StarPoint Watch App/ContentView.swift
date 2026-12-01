@@ -71,11 +71,18 @@ struct ContentView: View {
             VStack(spacing: spacing) {
 
                 HStack(spacing: 5) {
-                    pointButton(for: .teamA, display: display.teamA, height: panelHeight, isCompact: compact)
-                    pointButton(for: .teamB, display: display.teamB, height: panelHeight, isCompact: compact)
+                    pointButton(for: .teamA, display: display.teamA, height: panelHeight, isCompact: compact, isUnderPressure: display.pressurePoint?.team == .teamA)
+                    pointButton(for: .teamB, display: display.teamB, height: panelHeight, isCompact: compact, isUnderPressure: display.pressurePoint?.team == .teamB)
                 }
 
-                if shouldShowStatusPill(display.statusText) || session.match.map({ ScoreEngine.gamePointState(for: $0) == .starPoint }) == true {
+                if let pressure = display.pressurePoint {
+                    HStack {
+                        Spacer()
+                        statusPill(pressureText(pressure, display: display), isHighlighted: true)
+                        Spacer()
+                    }
+                    .frame(height: statusHeight)
+                } else if shouldShowStatusPill(display.statusText) || session.match.map({ ScoreEngine.gamePointState(for: $0) == .starPoint }) == true {
                     HStack {
                         Spacer()
                         statusPill(localizedStatus(display.statusText))
@@ -238,14 +245,18 @@ struct ContentView: View {
         storageError = session.errorMessage ?? settingsStorage.lastError
     }
 
-    private func pointButton(for team: Team, display: TeamScoreDisplay, height: CGFloat, isCompact: Bool) -> some View {
+    private func pointButton(for team: Team, display: TeamScoreDisplay, height: CGFloat, isCompact: Bool, isUnderPressure: Bool) -> some View {
         Button {
             let previousSets = (session.match?.teamA.sets ?? 0) + (session.match?.teamB.sets ?? 0)
             let previousGames = (session.match?.teamA.games ?? 0) + (session.match?.teamB.games ?? 0)
+            let previousPressure = session.display?.pressurePoint
             session.addPoint(to: team)
             checkStorageError()
+            let pressure = session.display?.pressurePoint
             if let match = session.match, match.status == .complete {
                 WKInterfaceDevice.current().play(.success)
+            } else if case .matchPoint = pressure, pressure != previousPressure {
+                WKInterfaceDevice.current().play(.notification)
             } else if let match = session.match, match.teamA.sets + match.teamB.sets != previousSets || match.teamA.games + match.teamB.games != previousGames {
                 WKInterfaceDevice.current().play(.directionUp)
             } else { playTapHaptic() }
@@ -267,6 +278,10 @@ struct ContentView: View {
             .background(
                 RoundedRectangle(cornerRadius: isCompact ? 14 : 16, style: .continuous)
                     .fill(team == .teamA ? Color.teal : Color.orange)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: isCompact ? 14 : 16, style: .continuous)
+                    .strokeBorder(.white, lineWidth: isUnderPressure ? 3 : 0)
             )
         }
         .buttonStyle(.plain)
@@ -326,16 +341,27 @@ struct ContentView: View {
         return status
     }
 
-    private func statusPill(_ status: String) -> some View {
+    private func statusPill(_ status: String, isHighlighted: Bool = false) -> some View {
         Text(status)
             .font(.caption2.weight(.bold))
             .lineLimit(1)
             .minimumScaleFactor(0.55)
-            .foregroundStyle(.mint)
+            .foregroundStyle(isHighlighted ? Color(red: 0.025, green: 0.10, blue: 0.11) : .mint)
             .padding(.horizontal, 9)
             .padding(.vertical, 3)
             .frame(height: 24)
-            .background(.green.opacity(0.16), in: Capsule())
+            .background(isHighlighted ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.green.opacity(0.16)), in: Capsule())
+    }
+
+    private func pressureText(_ pressure: ScoreEngine.PressurePoint, display: ScoreDisplay) -> String {
+        let name = pressure.team == .teamA ? display.teamA.name : display.teamB.name
+        let isStarPoint = session.match.map { ScoreEngine.gamePointState(for: $0) == .starPoint } == true
+        let label: String
+        switch pressure {
+        case .matchPoint: label = "Match point"
+        case .setPoint: label = "Set point"
+        }
+        return (isStarPoint ? "★ " : "") + label + " · " + name
     }
 
     private func scoreStrip(display: ScoreDisplay, height: CGFloat) -> some View {
