@@ -167,7 +167,7 @@ struct ContentView: View {
         ScrollView {
             VStack(spacing: 12) {
                 HStack {
-                    Image(systemName: "sparkle").foregroundStyle(.mint)
+                    Image(systemName: "sparkle").foregroundStyle(WatchStyle.lime)
                     Text("StarPoint").font(.headline.weight(.heavy))
                 }
                 if let match = session.match {
@@ -176,9 +176,8 @@ struct ContentView: View {
                         isMatchActive = true
                     } label: {
                         Label(L10n.text("Resume", "Riprendi"), systemImage: "play.fill")
-                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.borderedProminent).tint(.mint)
+                    .buttonStyle(WatchPrimaryButtonStyle())
                     Button(L10n.text("New match", "Nuova partita")) { isNewMatchConfirmationShown = true }
                 } else {
                     if let preparedMatch {
@@ -193,17 +192,13 @@ struct ContentView: View {
                             }
                             checkStorageError()
                         }
-                        .buttonStyle(.borderedProminent).tint(.mint)
+                        .buttonStyle(WatchPrimaryButtonStyle())
                     }
-                    Button {
-                        session.startFreshMatch()
-                        isMatchActive = session.match != nil
-                        checkStorageError()
-                    } label: {
-                        Label(L10n.text("Quick match", "Partita rapida"), systemImage: "play.fill")
-                            .frame(maxWidth: .infinity, minHeight: 44)
+                    if preparedMatch == nil {
+                        quickMatchButton.buttonStyle(WatchPrimaryButtonStyle())
+                    } else {
+                        quickMatchButton.buttonStyle(.bordered)
                     }
-                    .buttonStyle(.borderedProminent).tint(.mint)
                     Button(L10n.text("Players & rules", "Giocatori e regole")) { isSetupShown = true }
                         .buttonStyle(.bordered)
                 }
@@ -223,6 +218,17 @@ struct ContentView: View {
             Button(L10n.text("Cancel", "Annulla"), role: .cancel) { }
         } message: {
             Text(L10n.text("The current score will be saved as interrupted.", "Il punteggio corrente verrà salvato come partita interrotta."))
+        }
+    }
+
+    private var quickMatchButton: some View {
+        Button {
+            session.startFreshMatch()
+            isMatchActive = session.match != nil
+            checkStorageError()
+        } label: {
+            Label(L10n.text("Quick match", "Partita rapida"), systemImage: "play.fill")
+                .frame(maxWidth: .infinity)
         }
     }
 
@@ -273,11 +279,11 @@ struct ContentView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
             }
-            .foregroundStyle(Color(red: 0.025, green: 0.10, blue: 0.11))
+            .foregroundStyle(WatchStyle.ink)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(
                 RoundedRectangle(cornerRadius: isCompact ? 14 : 16, style: .continuous)
-                    .fill(team == .teamA ? Color.teal : Color.orange)
+                    .fill(WatchStyle.teamColor(team))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: isCompact ? 14 : 16, style: .continuous)
@@ -346,11 +352,11 @@ struct ContentView: View {
             .font(.caption2.weight(.bold))
             .lineLimit(1)
             .minimumScaleFactor(0.55)
-            .foregroundStyle(isHighlighted ? Color(red: 0.025, green: 0.10, blue: 0.11) : .mint)
+            .foregroundStyle(isHighlighted ? WatchStyle.ink : WatchStyle.lime)
             .padding(.horizontal, 9)
             .padding(.vertical, 3)
             .frame(height: 24)
-            .background(isHighlighted ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.green.opacity(0.16)), in: Capsule())
+            .background(isHighlighted ? AnyShapeStyle(Color.white) : AnyShapeStyle(WatchStyle.lime.opacity(0.16)), in: Capsule())
     }
 
     private func pressureText(_ pressure: ScoreEngine.PressurePoint, display: ScoreDisplay) -> String {
@@ -368,6 +374,23 @@ struct ContentView: View {
         HStack(spacing: 5) {
             scoreBadge(title: "G", value: display.gamesText, accessibilityTitle: L10n.text("Games", "Game"))
             scoreBadge(title: "S", value: display.setsText, accessibilityTitle: L10n.text("Sets", "Set"))
+            if let startedAt = session.match?.startedAt {
+                HStack(spacing: 3) {
+                    Image(systemName: "timer").foregroundStyle(.secondary)
+                    Text(startedAt, style: .timer)
+                        .fontWeight(.bold)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                }
+                .font(.caption2.weight(.semibold))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 5)
+                .frame(maxWidth: .infinity)
+                .background(.secondary.opacity(0.16), in: Capsule())
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(L10n.text("Elapsed time", "Tempo di gioco"))
+            }
         }
         .frame(maxWidth: .infinity)
         .frame(height: height)
@@ -446,3 +469,4 @@ struct ContentView: View {
 #Preview {
     ContentView()
 }
+

@@ -38,7 +38,8 @@ struct WatchMatchSetupView: View {
                     }
                 }
                 Button(L10n.text("Start match", "Inizia partita")) { start() }
-                    .tint(.mint)
+                    .buttonStyle(WatchPrimaryButtonStyle())
+                    .listRowBackground(Color.clear)
             }
             .navigationTitle(L10n.text("New match", "Nuova partita"))
             .alert(L10n.text("Save failed", "Salvataggio non riuscito"), isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil; LocalMatchStore.shared.clearError() } })) {
@@ -55,7 +56,7 @@ struct WatchMatchSetupView: View {
     }
 
     private func slotTitle(_ index: Int) -> String {
-        "\(index < 2 ? "A" : "B") · \(index % 2 + 1)"
+        L10n.text("Team ", "Squadra ") + (index < 2 ? "A" : "B") + " · " + L10n.text("Player ", "Giocatore ") + "\(index % 2 + 1)"
     }
 
     private func start() {
