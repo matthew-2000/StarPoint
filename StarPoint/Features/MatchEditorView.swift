@@ -395,7 +395,8 @@ private struct SlotLabel: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
-        HStack(alignment: .top, spacing: 10) {
+        // Avatar above the name: the name gets the whole slot width, so long surnames don't break.
+        VStack(alignment: .leading, spacing: 8) {
             avatar
             VStack(alignment: .leading, spacing: 2) {
                 Text(name ?? sp("Guest", "Ospite"))
@@ -406,7 +407,6 @@ private struct SlotLabel: View {
                 Text(sp("Side", "Lato") + ": " + side.localizedName)
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
         }
         .padding(10)
         .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)

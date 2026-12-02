@@ -54,7 +54,7 @@ struct WatchLineup: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(team == .teamA ? L10n.text("Left button", "Tasto sinistro") : L10n.text("Right button", "Tasto destro"))
                     .font(.system(size: 10, weight: .semibold)).foregroundStyle(WatchStyle.teamColor(team))
-                TeamNameStack(names: names, team: team, font: .caption.weight(.semibold), spacing: 0, lineLimit: 2)
+                TeamNameStack(names: names, team: team, font: .footnote.weight(.semibold), spacing: 0, lineLimit: 1)
                     .foregroundStyle(.white)
             }
         }
