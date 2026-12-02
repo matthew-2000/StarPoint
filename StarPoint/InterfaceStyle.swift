@@ -272,14 +272,13 @@ struct MatchScoreboard: View {
 
     private func teamRow(_ team: Team) -> some View {
         let won = match.status == .complete && match.outcome.winner == team
-        let name = team == .teamA ? match.teamAName : match.teamBName
         return GridRow(alignment: .center) {
             TeamMarker(team: team, size: compact ? 9 : 11)
             HStack(spacing: 6) {
-                Text(name)
-                    .font(compact ? .subheadline.weight(won ? .bold : .regular) : .headline.weight(won ? .heavy : .regular))
+                TeamNameStack(names: match.playerNames(team), team: team,
+                              font: compact ? .subheadline.weight(won ? .bold : .regular) : .headline.weight(won ? .heavy : .regular))
                     .foregroundStyle(won || match.status != .complete ? Color.primary : Color.secondary)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
                 if won {
                     Image(systemName: "checkmark.circle.fill").font(.caption).foregroundStyle(Theme.team(team))
                         .accessibilityLabel(sp("Winner", "Vincitore"))

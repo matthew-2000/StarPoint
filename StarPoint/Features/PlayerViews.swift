@@ -55,39 +55,82 @@ struct PlayerEditorView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                HStack { Spacer(); PlayerAvatar(player: draft, size: 88); Spacer() }.listRowBackground(Color.clear)
-            }
-            Section(sp("Identity", "Identità")) {
-                TextField(sp("First name", "Nome"), text: $draft.firstName).textContentType(.givenName)
-                TextField(sp("Last name (optional)", "Cognome (facoltativo)"), text: $draft.lastName).textContentType(.familyName)
-                TextField(sp("Nickname (optional)", "Nickname (facoltativo)"), text: $draft.nickname)
-                Toggle(sp("This is my profile", "Questo è il mio profilo"), isOn: $draft.isOwner)
-            }
-            Section(sp("On court", "In campo")) {
-                Picker(sp("Preferred side", "Lato preferito"), selection: $draft.preferredSide) {
-                    ForEach([PlayingSide.unknown, .left, .right, .both], id: \.self) { side in Text(side.localizedName).tag(side) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.section - 4) {
+                hero
+                EditorSection(title: sp("Identity", "Identità"),
+                              footer: sp("When set, the nickname is shown instead of first and last name.", "Se presente, il nickname viene mostrato al posto di nome e cognome.")) {
+                    EditorTextField(title: sp("First name", "Nome"), text: $draft.firstName, prompt: sp("Required", "Obbligatorio"), contentType: .givenName)
+                    EditorDivider()
+                    EditorTextField(title: sp("Last name", "Cognome"), text: $draft.lastName, prompt: sp("Optional", "Facoltativo"), contentType: .familyName)
+                    EditorDivider()
+                    EditorTextField(title: "Nickname", text: $draft.nickname, prompt: sp("Optional", "Facoltativo"))
+                    EditorDivider()
+                    EditorToggle(title: sp("This is my profile", "Questo è il mio profilo"), isOn: $draft.isOwner)
                 }
-                TextField(sp("Personal notes", "Note personali"), text: $draft.notes, axis: .vertical).lineLimit(3...8)
+                EditorSection(title: sp("Preferred side", "Lato preferito")) {
+                    EditorChoiceGrid(title: sp("Preferred side", "Lato preferito"), selection: $draft.preferredSide,
+                                     options: [PlayingSide.left, .right, .both, .unknown].map { (value: $0, label: $0.localizedName) })
+                }
+                EditorSection(title: sp("Notes", "Note")) {
+                    EditorTextField(title: sp("Personal notes", "Note personali"), text: $draft.notes, prompt: sp("Optional", "Facoltative"), multiline: true)
+                }
+                if existing != nil {
+                    EditorSection(title: sp("Archive", "Archivio"),
+                                  footer: sp("Archived players remain in history and statistics.", "I giocatori archiviati restano nello storico e nelle statistiche.")) {
+                        EditorToggle(title: sp("Archive player", "Archivia giocatore"), isOn: $draft.isArchived)
+                    }
+                }
             }
-            if existing != nil {
-                Section {
-                    Toggle(sp("Archive player", "Archivia giocatore"), isOn: $draft.isArchived)
-                } footer: { Text(sp("Archived players remain in history and statistics.", "I giocatori archiviati restano nello storico e nelle statistiche.")) }
-            }
+            .padding(Theme.Spacing.page)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Theme.background)
         .navigationTitle(existing == nil ? sp("New player", "Nuovo giocatore") : sp("Edit player", "Modifica giocatore"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button(sp("Cancel", "Annulla")) { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) { Button(sp("Save", "Salva")) { attemptSave() }.disabled(draft.firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+            ToolbarItem(placement: .confirmationAction) { Button(sp("Save", "Salva")) { attemptSave() }.fontWeight(.bold).disabled(draft.firstName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
         }
+        .tint(Theme.accent)
         .confirmationDialog(sp("A player with this name exists", "Esiste già un giocatore con questo nome"), isPresented: $confirmsDuplicate, titleVisibility: .visible) {
             Button(sp("Create a separate player", "Crea un giocatore distinto")) { save() }
             Button(sp("Cancel", "Annulla"), role: .cancel) { }
         } message: { Text(sp("Players are never merged automatically. Continue only if this is a different person.", "I giocatori non vengono mai uniti automaticamente. Continua se è una persona diversa.")) }
     }
+
+    /// Live preview of how the player will appear across the app.
+    private var hero: some View {
+        let name = draft.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return HStack(alignment: .center, spacing: 16) {
+            if name.isEmpty {
+                Image(systemName: "person.fill")
+                    .font(.title.weight(.semibold)).foregroundStyle(Theme.lime.opacity(0.6))
+                    .frame(width: 72, height: 72)
+                    .background(Theme.ink, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Theme.lime.opacity(0.25), lineWidth: 1))
+                    .accessibilityHidden(true)
+            } else {
+                PlayerAvatar(player: draft, size: 72)
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text(name.isEmpty ? sp("New player", "Nuovo giocatore") : name)
+                    .font(.scoreboard(.title2, weight: .bold))
+                    .foregroundStyle(name.isEmpty ? .secondary : .primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if draft.preferredSide != .unknown {
+                    Text(sp("Side", "Lato") + ": " + draft.preferredSide.localizedName).font(.subheadline).foregroundStyle(.secondary)
+                }
+                if draft.isOwner {
+                    Label(sp("Your profile", "Il tuo profilo"), systemImage: "star.fill").font(.caption.weight(.semibold)).foregroundStyle(Theme.lime)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .nightPanel(padding: 18)
+        .accessibilityElement(children: .combine)
+    }
+
     private func attemptSave() {
         let normalized = draft.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
         if library.players.contains(where: { $0.id != draft.id && $0.displayName.localizedCaseInsensitiveCompare(normalized) == .orderedSame }) { confirmsDuplicate = true }

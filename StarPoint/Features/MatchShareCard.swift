@@ -127,10 +127,8 @@ struct MatchShareCard: View {
     }
 
     private func names(_ team: Team) -> [String] {
-        let entries = match.participants.filter { $0.team == team }.map(\.name).filter { !$0.isEmpty }
-        if !entries.isEmpty { return entries }
-        let name = team == .teamA ? match.teamAName : match.teamBName
-        return [name.isEmpty ? (team == .teamA ? sp("Team A", "Squadra A") : sp("Team B", "Squadra B")) : name]
+        let names = match.playerNames(team)
+        return names.isEmpty ? [team.localizedName] : names
     }
 
     private func totalText(_ team: Team, won: Bool) -> String {

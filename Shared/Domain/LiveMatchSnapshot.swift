@@ -42,6 +42,14 @@ nonisolated struct LiveMatchSnapshot: Codable, Hashable {
     /// have lost contact, and the widget must not pretend the score is current.
     static let freshness: TimeInterval = 3 * 60 * 60
 
+    /// The players of one side, one entry each; empty when no name was recorded.
+    func playerNames(_ team: Team) -> [String] {
+        switch team {
+        case .teamA: TeamNames.split(teamAName)
+        case .teamB: TeamNames.split(teamBName)
+        }
+    }
+
     func isCurrent(at date: Date = .now) -> Bool {
         phase != .ended && date.timeIntervalSince(updatedAt) < Self.freshness
     }

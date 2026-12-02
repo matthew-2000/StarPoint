@@ -33,3 +33,32 @@ struct WatchSecondaryButtonStyle: ButtonStyle {
             .overlay(Capsule().strokeBorder(Theme.line, lineWidth: 1))
     }
 }
+
+/// Who plays on which side, shown before and while resuming a match. The bar
+/// matches the colour of that team's point button (lime left, coral right).
+struct WatchLineup: View {
+    let teamA: [String]
+    let teamB: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            side(.teamA, names: teamA)
+            side(.teamB, names: teamB)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func side(_ team: Team, names: [String]) -> some View {
+        HStack(alignment: .top, spacing: 7) {
+            Capsule().fill(WatchStyle.teamColor(team)).frame(width: 4).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(team == .teamA ? L10n.text("Left button", "Tasto sinistro") : L10n.text("Right button", "Tasto destro"))
+                    .font(.system(size: 10, weight: .semibold)).foregroundStyle(WatchStyle.teamColor(team))
+                TeamNameStack(names: names, team: team, font: .caption.weight(.semibold), spacing: 0, lineLimit: 2)
+                    .foregroundStyle(.white)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+    }
+}

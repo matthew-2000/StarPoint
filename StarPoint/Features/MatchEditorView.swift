@@ -23,6 +23,7 @@ struct MatchEditorView: View {
     @State private var confirmsConversion = false
     @State private var validationMessage: String?
     @State private var sendToWatch = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(library: LibraryModel, existing: CompletedMatch?, initialParticipants: [MatchParticipant]? = nil, initialStatus: MatchStatus? = nil) {
         self.library = library
@@ -66,62 +67,68 @@ struct MatchEditorView: View {
     private var canEditScore: Bool { !preservesRecording }
 
     var body: some View {
-        Form {
-            Section {
-                Picker(sp("Match status", "Stato partita"), selection: $status) {
-                    ForEach([MatchStatus.complete, .planned, .interrupted, .cancelled], id: \.self) { Text($0.localizedName).tag($0) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.section - 4) {
+                EditorSection(title: sp("Match status", "Stato partita"),
+                              footer: preservesRecording ? sp("The status of a recorded result changes only after a manual correction.", "Lo stato di un risultato registrato cambia solo dopo una correzione manuale.") : nil) {
+                    EditorChoiceGrid(title: sp("Match status", "Stato partita"), selection: $status,
+                                     options: [MatchStatus.complete, .planned, .interrupted, .cancelled].map { (value: $0, label: $0.localizedName) },
+                                     isEnabled: !preservesRecording)
                 }
-                .disabled(preservesRecording)
-                DatePicker(sp("Date and time", "Data e ora"), selection: $date)
-                TextField(sp("Court or location (optional)", "Campo o luogo (facoltativo)"), text: $venue)
-            }
-            participantSection(team: .teamA)
-            participantSection(team: .teamB)
-            if status == .planned, let prediction = currentPrediction {
-                Section(sp("Match prediction", "Previsione partita")) { PredictionSummary(prediction: prediction).listRowInsets(EdgeInsets()) }
-            }
-            if existing == nil {
-                Section {
-                    NavigationLink { MatchBalanceView(library: library) } label: { Label(sp("Find balanced teams", "Trova squadre equilibrate"), systemImage: "sportscourt") }
+                lineup
+                if status == .planned, let prediction = currentPrediction {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionHeading(title: sp("Match prediction", "Previsione partita"))
+                        PredictionSummary(prediction: prediction)
+                    }
+                }
+                if existing == nil {
+                    NavigationLink { MatchBalanceView(library: library) } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "sportscourt").font(.headline).foregroundStyle(Theme.accent)
+                            Text(sp("Find balanced teams", "Trova squadre equilibrate")).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                        .frame(minHeight: 28)
+                        .surfaceCard(padding: 14)
+                    }
+                    .buttonStyle(.plain)
+                }
+                EditorSection(title: sp("When and where", "Quando e dove")) {
+                    EditorRow(title: sp("Date and time", "Data e ora")) {
+                        DatePicker(sp("Date and time", "Data e ora"), selection: $date).labelsHidden().tint(Theme.accent)
+                    }
+                    EditorDivider()
+                    EditorTextField(title: sp("Court or location", "Campo o luogo"), text: $venue, prompt: sp("Optional", "Facoltativo"))
+                    if status == .complete || status == .interrupted {
+                        EditorDivider()
+                        EditorTextField(title: sp("Duration in minutes", "Durata in minuti"), text: $durationMinutes, prompt: sp("Optional", "Facoltativa"), keyboard: .decimalPad)
+                    }
+                }
+                if status == .complete || status == .interrupted { resultSection }
+                rulesSection
+                EditorSection(title: sp("Notes", "Note")) {
+                    EditorTextField(title: sp("Your match notes", "Le tue note"), text: $notes, prompt: sp("Optional", "Facoltative"), multiline: true)
+                }
+                if status == .planned {
+                    EditorSection(title: "Apple Watch",
+                                  footer: sp("Apple Watch keeps the active match safe. New configurations are used for future matches.", "Apple Watch protegge la partita attiva. Le configurazioni vengono usate per le nuove partite.")) {
+                        EditorToggle(title: sp("Send configuration to Apple Watch", "Invia configurazione ad Apple Watch"), isOn: $sendToWatch)
+                    }
                 }
             }
-            Section(sp("Match rules", "Regole partita")) {
-                if preservesRecording && existing?.importMetadata?.scoringModeKnown == false {
-                    LabeledContent(sp("Scoring", "Punteggio"), value: sp("Not recorded", "Non registrato"))
-                    Text(sp("Rule defaults are not evidence of the original match format.", "Le regole predefinite non descrivono il formato originale.")).font(.caption).foregroundStyle(.secondary)
-                } else {
-                    Picker(sp("Scoring", "Punteggio"), selection: $scoringMode) {
-                        ForEach(ScoringMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
-                    }.disabled(preservesRecording)
-                }
-                if preservesRecording && existing?.importMetadata != nil {
-                    Text(sp("Original set scores and explicit outcome are preserved, including nonstandard formats.", "Risultati dei set ed esito originale sono conservati, anche nei formati non standard.")).font(.caption).foregroundStyle(.secondary)
-                } else {
-                    Stepper(sp("Sets to win", "Set per vincere") + ": \(rules.setsToWin)", value: $rules.setsToWin, in: 1...3).disabled(preservesRecording)
-                    Stepper(sp("Games per set", "Game per set") + ": \(rules.gamesPerSet)", value: $rules.gamesPerSet, in: 4...6, step: 2)
-                        .onChange(of: rules.gamesPerSet) { _, value in rules.tieBreakAt = value }
-                        .disabled(preservesRecording)
-                }
-            }
-            if status == .complete || status == .interrupted {
-                resultSection
-                Section(sp("Details", "Dettagli")) {
-                    TextField(sp("Duration in minutes (optional)", "Durata in minuti (facoltativa)"), text: $durationMinutes).keyboardType(.decimalPad)
-                }
-            }
-            Section(sp("Notes", "Note")) { TextField(sp("Your match notes", "Le tue note"), text: $notes, axis: .vertical).lineLimit(3...8) }
-            if status == .planned {
-                Section {
-                    Toggle(sp("Send configuration to Apple Watch", "Invia configurazione ad Apple Watch"), isOn: $sendToWatch)
-                } footer: { Text(sp("Apple Watch keeps the active match safe. New configurations are used for future matches.", "Apple Watch protegge la partita attiva. Le configurazioni vengono usate per le nuove partite.")) }
-            }
+            .padding(Theme.Spacing.page)
         }
+        .scrollDismissesKeyboard(.interactively)
+        .background(Theme.background)
         .navigationTitle(existing == nil ? sp("New match", "Nuova partita") : sp("Edit match", "Modifica partita"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button(sp("Cancel", "Annulla")) { dismiss() } }
-            ToolbarItem(placement: .confirmationAction) { Button(sp("Save", "Salva")) { save() } }
+            ToolbarItem(placement: .confirmationAction) { Button(sp("Save", "Salva")) { save() }.fontWeight(.bold) }
         }
+        .tint(Theme.accent)
         .confirmationDialog(sp("Replace recorded result?", "Sostituire il risultato registrato?"), isPresented: $confirmsConversion, titleVisibility: .visible) {
             Button(sp("Convert to manual result", "Converti in risultato manuale"), role: .destructive) { convertPoints = true; replaceLegacy = true }
             Button(sp("Cancel", "Annulla"), role: .cancel) { }
@@ -131,70 +138,204 @@ struct MatchEditorView: View {
         } message: { Text(validationMessage ?? "") }
     }
 
-    private func participantSection(team: Team) -> some View {
-        Section(team == .teamA ? sp("Team A", "Squadra A") : sp("Team B", "Squadra B")) {
-            ForEach(participants.indices.filter { participants[$0].team == team }, id: \.self) { index in
-                VStack(alignment: .leading, spacing: 8) {
-                    Picker(sp("Player", "Giocatore") + " \(indexForTeam(index) + 1)", selection: $participants[index].playerID) {
-                        Text(sp("Guest / unidentified", "Ospite / non identificato")).tag(UUID?.none)
-                        ForEach(library.activePlayers) { player in Text(player.displayName).tag(Optional(player.id)) }
-                        if let id = participants[index].playerID, !library.activePlayers.contains(where: { $0.id == id }), let player = library.players.first(where: { $0.id == id }) {
-                            Text(player.displayName + " · " + sp("Archived", "Archiviato")).tag(Optional(id))
-                        }
+    // MARK: Line-up
+
+    /// Both teams on a night court: each slot is a menu for the player and their actual side.
+    private var lineup: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(sp("On court", "In campo"))
+                .font(.scoreboard(.subheadline, weight: .bold)).foregroundStyle(.secondary)
+                .padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 14) {
+                teamLineup(.teamA)
+                HStack(spacing: 10) {
+                    Rectangle().fill(Theme.lime.opacity(0.35)).frame(height: 1.5)
+                    Text("VS").font(.scoreboard(.caption, weight: .black)).foregroundStyle(Theme.lime)
+                    Rectangle().fill(Theme.lime.opacity(0.35)).frame(height: 1.5)
+                }
+                .accessibilityHidden(true)
+                teamLineup(.teamB)
+            }
+            .nightPanel(padding: 16)
+        }
+    }
+
+    private func teamLineup(_ team: Team) -> some View {
+        let indices = participants.indices.filter { participants[$0].team == team }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                TeamMarker(team: team, size: 10)
+                Text(team.localizedName).font(.caption.weight(.heavy)).foregroundStyle(Theme.team(team))
+            }
+            .accessibilityAddTraits(.isHeader)
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 10) { ForEach(indices, id: \.self) { slot($0) } }
+            } else {
+                HStack(alignment: .top, spacing: 10) { ForEach(indices, id: \.self) { slot($0) } }
+            }
+        }
+    }
+
+    private func slot(_ index: Int) -> some View {
+        let participant = participants[index]
+        let player = participant.playerID.flatMap { id in library.players.first(where: { $0.id == id }) }
+        let title = participant.team.localizedName + " · " + sp("Player", "Giocatore") + " \(indexForTeam(index) + 1)"
+        let name: String? = player?.displayName ?? (participant.name.isEmpty ? nil : participant.name)
+        let shownName: String = name ?? sp("Guest", "Ospite")
+        let value: String = shownName + ", " + sp("side", "lato") + " " + participant.side.localizedName
+        let guestLabel: String = title + " · " + sp("guest name", "nome ospite")
+        let isArchived = participant.playerID.map { id in !library.activePlayers.contains(where: { $0.id == id }) } ?? false
+        let archivedLabel: String? = isArchived ? player.map { $0.displayName + " · " + sp("Archived", "Archiviato") } : nil
+        return VStack(alignment: .leading, spacing: 8) {
+            Menu {
+                Picker(sp("Player", "Giocatore"), selection: $participants[index].playerID) {
+                    Text(sp("Guest / unidentified", "Ospite / non identificato")).tag(UUID?.none)
+                    ForEach(availablePlayers(for: index)) { player in Text(player.displayName).tag(Optional(player.id)) }
+                    if let archivedLabel, let id = participant.playerID {
+                        Text(archivedLabel).tag(Optional(id))
                     }
-                    .onChange(of: participants[index].playerID) { _, id in
-                        if let player = library.players.first(where: { $0.id == id }) {
-                            participants[index].name = player.displayName
-                            participants[index].side = player.preferredSide
-                        }
+                }
+                Picker(sp("Actual side", "Lato effettivo"), selection: $participants[index].side) {
+                    ForEach([PlayingSide.unknown, .left, .right, .both], id: \.self) { Text($0.localizedName).tag($0) }
+                }
+                .pickerStyle(.menu)
+            } label: {
+                SlotLabel(player: player, name: name, side: participant.side, team: participant.team)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue(value)
+            .onChange(of: participants[index].playerID) { _, id in
+                if let player = library.players.first(where: { $0.id == id }) {
+                    participants[index].name = player.displayName
+                    participants[index].side = player.preferredSide
+                } else if id == nil {
+                    participants[index].name = ""
+                }
+            }
+            if participant.playerID == nil {
+                TextField(sp("Guest name (optional)", "Nome ospite (facoltativo)"), text: $participants[index].name)
+                    .font(.subheadline)
+                    .padding(.horizontal, 10).padding(.vertical, 8)
+                    .background(Theme.chalk.opacity(0.06), in: RoundedRectangle(cornerRadius: Theme.Radius.chip + 2, style: .continuous))
+                    .accessibilityLabel(guestLabel)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Players not already placed in another slot, so nobody appears twice.
+    private func availablePlayers(for index: Int) -> [Player] {
+        let taken = Set(participants.indices.filter { $0 != index }.compactMap { participants[$0].playerID })
+        return library.activePlayers.filter { !taken.contains($0.id) }
+    }
+
+    private func indexForTeam(_ index: Int) -> Int { participants[..<index].filter { $0.team == participants[index].team }.count }
+
+    // MARK: Rules
+
+    private var rulesSection: some View {
+        EditorSection(title: sp("Match rules", "Regole partita"),
+                      footer: preservesRecording && existing?.importMetadata != nil
+                        ? sp("Original set scores and explicit outcome are preserved, including nonstandard formats.", "Risultati dei set ed esito originale sono conservati, anche nei formati non standard.")
+                        : preservesRecording && existing?.importMetadata?.scoringModeKnown == false
+                        ? sp("Rule defaults are not evidence of the original match format.", "Le regole predefinite non descrivono il formato originale.") : nil) {
+            if preservesRecording && existing?.importMetadata?.scoringModeKnown == false {
+                EditorRow(title: sp("Scoring", "Punteggio")) { Text(sp("Not recorded", "Non registrato")).font(.subheadline).foregroundStyle(.secondary) }
+            } else {
+                EditorMenuRow(title: sp("Scoring", "Punteggio"), selection: $scoringMode, options: ScoringMode.allCases.map { (value: $0, label: $0.displayName) })
+                    .disabled(preservesRecording)
+            }
+            if !(preservesRecording && existing?.importMetadata != nil) {
+                EditorDivider()
+                EditorRow(title: sp("Sets to win", "Set per vincere")) {
+                    EditorCounter(title: sp("Sets to win", "Set per vincere"), value: $rules.setsToWin, range: 1...3)
+                }
+                .disabled(preservesRecording)
+                EditorDivider()
+                EditorRow(title: sp("Games per set", "Game per set")) {
+                    EditorCounter(title: sp("Games per set", "Game per set"), value: $rules.gamesPerSet, range: 4...6, step: 2)
+                }
+                .onChange(of: rules.gamesPerSet) { _, value in rules.tieBreakAt = value }
+                .disabled(preservesRecording)
+            }
+        }
+    }
+
+    // MARK: Result
+
+    private var resultSection: some View {
+        EditorSection(title: sp("Result", "Risultato"),
+                      footer: status == .interrupted && !preservesRecording ? sp("An interrupted match has no winner. Recorded sets still contribute to activity statistics.", "Una partita interrotta non ha vincitore. I set registrati contribuiscono alle statistiche di attività.") : nil) {
+            if preservesRecording {
+                Label(hasPointHistory ? sp("Point history preserved", "Cronologia punti conservata") : sp("Historical result preserved", "Risultato storico conservato"), systemImage: "checkmark.shield.fill")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 16).frame(minHeight: 52)
+                EditorDivider()
+                Button(role: .destructive) { confirmsConversion = true } label: {
+                    Text(sp("Correct result manually…", "Correggi il risultato manualmente…")).font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                }
+            } else {
+                EditorToggle(title: sp("Enter set scores", "Inserisci i risultati dei set"), isOn: $detailed)
+                if detailed {
+                    ForEach($sets) { $set in
+                        EditorDivider()
+                        setRow($set)
                     }
-                    if participants[index].playerID == nil {
-                        TextField(sp("Guest name (optional)", "Nome ospite (facoltativo)"), text: $participants[index].name)
+                    EditorDivider()
+                    Button { withAnimation(.snappy) { sets.append(SetResult(teamAGames: 0, teamBGames: 0)) } } label: {
+                        Label(sp("Add set", "Aggiungi set"), systemImage: "plus.circle.fill").font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 16).frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
                     }
-                    Picker(sp("Actual side", "Lato effettivo"), selection: $participants[index].side) {
-                        ForEach([PlayingSide.unknown, .left, .right, .both], id: \.self) { Text($0.localizedName).tag($0) }
-                    }.font(.subheadline)
+                    .disabled(sets.count >= 5)
+                    if status == .complete {
+                        EditorDivider()
+                        EditorToggle(title: sp("Explicit / nonstandard result", "Esito esplicito / formato amatoriale"), isOn: $nonstandard)
+                    }
+                }
+                if status == .complete && (!detailed || nonstandard) {
+                    EditorDivider()
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(sp("Outcome", "Esito")).font(.subheadline.weight(.semibold)).padding(.horizontal, 16).padding(.top, 12)
+                        EditorChoiceGrid(title: sp("Outcome", "Esito"), selection: $outcome, options: [
+                            (MatchOutcome.teamA, sp("Team A wins", "Vince squadra A")),
+                            (.teamB, sp("Team B wins", "Vince squadra B")),
+                            (.draw, sp("Draw", "Pareggio")),
+                            (.unknown, sp("Not recorded", "Non registrato"))
+                        ])
+                    }
                 }
             }
         }
     }
-    private func indexForTeam(_ index: Int) -> Int { participants[..<index].filter { $0.team == participants[index].team }.count }
 
-    @ViewBuilder private var resultSection: some View {
-        Section(sp("Result", "Risultato")) {
-            if preservesRecording {
-                Label(hasPointHistory ? sp("Point history preserved", "Cronologia punti conservata") : sp("Historical result preserved", "Risultato storico conservato"), systemImage: "checkmark.shield")
-                Button(sp("Correct result manually…", "Correggi il risultato manualmente…"), role: .destructive) { confirmsConversion = true }
-            } else {
-                Toggle(sp("Enter set scores", "Inserisci i risultati dei set"), isOn: $detailed)
-                if detailed {
-                    ForEach($sets) { $set in
-                        HStack {
-                            Text(sp("Set", "Set") + " \((sets.firstIndex(where: { $0.id == set.id }) ?? 0) + 1)").font(.subheadline.weight(.semibold))
-                            Spacer()
-                            Stepper("A: \(set.teamAGames)", value: $set.teamAGames, in: 0...30).labelsHidden()
-                            Text("\(set.teamAGames)–\(set.teamBGames)").monospacedDigit().frame(minWidth: 50)
-                            Stepper("B: \(set.teamBGames)", value: $set.teamBGames, in: 0...30).labelsHidden()
-                        }
-                        .accessibilityElement(children: .contain)
-                    }.onDelete { sets.remove(atOffsets: $0) }
-                    Button { sets.append(SetResult(teamAGames: 0, teamBGames: 0)) } label: { Label(sp("Add set", "Aggiungi set"), systemImage: "plus.circle") }.disabled(sets.count >= 5)
-                    if status == .complete {
-                        Toggle(sp("Explicit / nonstandard result", "Esito esplicito / formato amatoriale"), isOn: $nonstandard)
-                    }
+    /// One set: games for each team with their colours, and a delete button.
+    private func setRow(_ set: Binding<SetResult>) -> some View {
+        let number = (sets.firstIndex(where: { $0.id == set.wrappedValue.id }) ?? 0) + 1
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(sp("Set", "Set") + " \(number)").font(.scoreboard(.subheadline, weight: .heavy))
+                Spacer()
+                Button(role: .destructive) { withAnimation(.snappy) { sets.removeAll { $0.id == set.wrappedValue.id } } } label: {
+                    Image(systemName: "trash").font(.subheadline).frame(width: 44, height: 44)
                 }
-                if status == .complete && (!detailed || nonstandard) {
-                    Picker(sp("Outcome", "Esito"), selection: $outcome) {
-                        Text(sp("Team A wins", "Vince squadra A")).tag(MatchOutcome.teamA)
-                        Text(sp("Team B wins", "Vince squadra B")).tag(MatchOutcome.teamB)
-                        Text(sp("Draw", "Pareggio")).tag(MatchOutcome.draw)
-                        Text(sp("Unknown / not recorded", "Sconosciuto / non registrato")).tag(MatchOutcome.unknown)
-                    }
-                }
-                if status == .interrupted {
-                    Text(sp("An interrupted match has no winner. Recorded sets still contribute to activity statistics.", "Una partita interrotta non ha vincitore. I set registrati contribuiscono alle statistiche di attività.")).font(.caption).foregroundStyle(.secondary)
-                }
+                .accessibilityLabel(sp("Delete set", "Elimina set") + " \(number)")
             }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { gameCounter(.teamA, set: set, number: number); Spacer(minLength: 0); gameCounter(.teamB, set: set, number: number) }
+                VStack(alignment: .leading, spacing: 4) { gameCounter(.teamA, set: set, number: number); gameCounter(.teamB, set: set, number: number) }
+            }
+        }
+        .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 6)
+    }
+
+    private func gameCounter(_ team: Team, set: Binding<SetResult>, number: Int) -> some View {
+        HStack(spacing: 4) {
+            TeamMarker(team: team, size: 9)
+            Text(team == .teamA ? "A" : "B").font(.caption.weight(.heavy)).foregroundStyle(Theme.team(team)).accessibilityHidden(true)
+            EditorCounter(title: sp("Set", "Set") + " \(number) · " + team.localizedName,
+                          value: team == .teamA ? set.teamAGames : set.teamBGames, range: 0...30, tint: Theme.team(team))
         }
     }
 
@@ -241,6 +382,48 @@ struct MatchEditorView: View {
         if library.saveMatch(match) {
             if sendToWatch && status == .planned { library.configureWatch(match) }
             dismiss()
+        }
+    }
+}
+
+/// The face of one line-up slot: avatar or guest mark, name and actual side.
+private struct SlotLabel: View {
+    let player: Player?
+    let name: String?
+    let side: PlayingSide
+    let team: Team
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous)
+        HStack(alignment: .top, spacing: 10) {
+            avatar
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name ?? sp("Guest", "Ospite"))
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(name == nil ? Color.secondary : Color.primary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(sp("Side", "Lato") + ": " + side.localizedName)
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
+        .background(Theme.chalk.opacity(0.06), in: shape)
+        .overlay(shape.strokeBorder(Theme.team(team).opacity(0.35), lineWidth: 1))
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder private var avatar: some View {
+        if let player {
+            PlayerAvatar(player: player, size: 36)
+        } else {
+            Image(systemName: "person.fill.questionmark")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                .frame(width: 36, height: 36)
+                .background(Theme.chalk.opacity(0.08), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .accessibilityHidden(true)
         }
     }
 }

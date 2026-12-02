@@ -167,7 +167,7 @@ struct MatchReviewView: View {
                                     Text(team == .teamA ? sp("Team A", "Squadra A") : sp("Team B", "Squadra B")).font(.caption.weight(.bold)).foregroundStyle(Theme.team(team))
                                 }
                                 let entries = match.participants.filter { $0.team == team }
-                                if entries.isEmpty { Text(team == .teamA ? match.teamAName : match.teamBName).font(.headline) }
+                                if entries.isEmpty { TeamNameStack(names: match.playerNames(team), team: team) }
                                 ForEach(entries) { entry in
                                     HStack {
                                         if let id = entry.playerID, let player = library.players.first(where: { $0.id == id }) {
@@ -255,7 +255,10 @@ struct PointTimelineView: View {
                         HStack(alignment: .top, spacing: 14) {
                             Text("\(index + 1)").font(.scoreboard(.title3, weight: .bold)).foregroundStyle(Theme.accent).frame(minWidth: 30)
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(entry.team == .teamA ? match.teamAName : match.teamBName).font(.subheadline.weight(.semibold))
+                                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                    TeamMarker(team: entry.team, size: 8)
+                                    TeamNameStack(names: match.playerNames(entry.team), team: entry.team, font: .subheadline.weight(.semibold))
+                                }
                                 Text(sp("Set", "Set") + " \(entry.setNumber) · " + sp("Game", "Game") + " \(entry.gameNumber)").font(.caption).foregroundStyle(.secondary)
                                 Text("\(entry.pointsA)–\(entry.pointsB)")
                                     .font(.scoreboard(.title3, weight: .bold)).monospacedDigit()

@@ -51,6 +51,10 @@ struct WatchMatchSetupView: View {
                         players.contains(where: { $0.id == participant.playerID }) ? participant.playerID : nil
                     }
                 }
+                // You enter the points: with no saved line-up you start in Team A, the left button.
+                if selectedIDs.allSatisfy({ $0 == nil }), let owner = players.first(where: \.isOwner) {
+                    selectedIDs[0] = owner.id
+                }
             }
         }
     }

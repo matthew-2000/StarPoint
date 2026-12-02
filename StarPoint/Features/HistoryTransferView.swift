@@ -138,7 +138,12 @@ private struct HistoryImportPreviewView: View {
                     NavigationLink { ImportedRecordView(match: match) } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(match.completedAt, format: .dateTime.day().month(.abbreviated).year().locale(appLocale)).font(.caption).foregroundStyle(.secondary)
-                            Text(match.teamAName + " / " + match.teamBName).font(.subheadline.weight(.semibold))
+                            ForEach([Team.teamA, .teamB], id: \.self) { team in
+                                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                    TeamMarker(team: team, size: 8)
+                                    TeamNameStack(names: match.playerNames(team), team: team, font: .subheadline.weight(.semibold))
+                                }
+                            }
                             Text(match.sets.map { "\($0.teamAGames)–\($0.teamBGames)" }.joined(separator: "  ")).monospacedDigit()
                             Text(match.outcome == .teamA ? sp("Team A wins", "Vince squadra A") : match.outcome == .teamB ? sp("Team B wins", "Vince squadra B") : sp("No recorded winner", "Nessun vincitore registrato")).font(.caption)
                         }

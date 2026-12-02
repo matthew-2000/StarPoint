@@ -48,12 +48,14 @@ struct LiveMatchWidgetView: View {
 
     @ViewBuilder private var system: some View {
         if let live = entry.live {
-            VStack(alignment: .leading, spacing: family == .systemSmall ? 8 : 10) {
-                LiveStatusLine(snapshot: live)
+            let small = family == .systemSmall
+            VStack(alignment: .leading, spacing: small ? 6 : 10) {
+                LiveStatusLine(snapshot: live, showsSetScore: small)
                 Spacer(minLength: 0)
                 LiveScoreRows(snapshot: live,
-                              nameFont: family == .systemSmall ? .caption.weight(.semibold) : .subheadline.weight(.semibold),
-                              pointsFont: .scoreboard(family == .systemSmall ? .headline : .title2, weight: .black))
+                              nameFont: small ? .caption.weight(.semibold) : .subheadline.weight(.semibold),
+                              pointsFont: .scoreboard(small ? .headline : .title2, weight: .black),
+                              showsCompletedSets: !small)
             }
             .environment(\.colorScheme, .dark)
             .accessibilityElement(children: .ignore)
@@ -76,8 +78,8 @@ struct LiveMatchWidgetView: View {
     @ViewBuilder private var rectangular: some View {
         if let live = entry.live {
             VStack(alignment: .leading, spacing: 2) {
-                Text(compactRow(live, .teamA)).font(.headline).widgetAccentable()
-                Text(compactRow(live, .teamB)).font(.headline)
+                compactRow(live, .teamA).widgetAccentable()
+                compactRow(live, .teamB)
                 Text(live.phase == .decided ? L10n.text("Match decided", "Partita decisa") : "Set \(live.teamASets)–\(live.teamBSets) · Game \(live.teamAGames)–\(live.teamBGames)")
                     .font(.caption)
             }
@@ -111,18 +113,26 @@ struct LiveMatchWidgetView: View {
 
     @ViewBuilder private var inline: some View {
         if let live = entry.live {
-            Text("\(live.teamAName) \(live.teamAPoints)–\(live.teamBPoints) \(live.teamBName)")
+            // One short line has no room for four names: score only, Team A first as everywhere.
+            Text(live.phase == .playing ? "\(live.teamAPoints)–\(live.teamBPoints) · Game \(live.teamAGames)–\(live.teamBGames)" : "Set \(live.teamASets)–\(live.teamBSets)")
         } else {
             Label(L10n.text("No match in progress", "Nessuna partita in corso"), systemImage: "star.fill")
         }
     }
 
-    private func compactRow(_ live: LiveMatchSnapshot, _ team: Team) -> String {
-        let isA = team == .teamA
-        let name = isA ? live.teamAName : live.teamBName
-        let mark = live.winner == team ? " ✓" : ""
-        guard live.phase == .playing else { return name + mark }
-        return name + "  " + (isA ? live.teamAPoints : live.teamBPoints)
+    private func compactRow(_ live: LiveMatchSnapshot, _ team: Team) -> some View {
+        // First names keep both players of a side on one lock-screen line; the
+        // points sit apart so a long name shrinks instead of hiding the score.
+        let names = TeamNames.short(live.playerNames(team))
+        let name = names.isEmpty ? team.localizedName : names.joined(separator: " · ")
+        return HStack(spacing: 6) {
+            Text(name + (live.winner == team ? " ✓" : "")).minimumScaleFactor(0.6)
+            Spacer(minLength: 2)
+            if live.phase == .playing {
+                Text(team == .teamA ? live.teamAPoints : live.teamBPoints).monospacedDigit()
+            }
+        }
+        .font(.headline)
     }
 }
 
@@ -144,7 +154,7 @@ struct LiveMatchActivityWidget: Widget {
         ActivityConfiguration(for: StarPointMatchAttributes.self) { context in
             VStack(alignment: .leading, spacing: 10) {
                 LiveStatusLine(snapshot: context.state)
-                LiveScoreRows(snapshot: context.state)
+                LiveScoreRows(snapshot: context.state, nameFont: .footnote.weight(.semibold))
             }
             .padding(16)
             .environment(\.colorScheme, .dark)
@@ -158,7 +168,7 @@ struct LiveMatchActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 8) {
                         LiveStatusLine(snapshot: state)
-                        LiveScoreRows(snapshot: state)
+                        LiveScoreRows(snapshot: state, nameFont: .footnote.weight(.semibold), pointsFont: .scoreboard(.title3, weight: .black))
                     }
                     .environment(\.colorScheme, .dark)
                 }

@@ -17,8 +17,8 @@ struct WatchResultView: View {
                     .foregroundStyle(.secondary)
 
                 VStack(spacing: 6) {
-                    teamRow(.teamA, name: match.teamAName, sets: match.teamASets)
-                    teamRow(.teamB, name: match.teamBName, sets: match.teamBSets)
+                    teamRow(.teamA, sets: match.teamASets)
+                    teamRow(.teamB, sets: match.teamBSets)
                 }
 
                 if !match.sets.isEmpty {
@@ -58,15 +58,13 @@ struct WatchResultView: View {
         }
     }
 
-    private func teamRow(_ team: Team, name: String, sets: Int) -> some View {
+    private func teamRow(_ team: Team, sets: Int) -> some View {
         let won = match.status == .complete && match.outcome.winner == team
+        let names = match.playerNames(team)
         return HStack(spacing: 6) {
             TeamMarker(team: team, size: 8)
             if won { Image(systemName: "trophy.fill").font(.caption2).foregroundStyle(WatchStyle.teamColor(team)) }
-            Text(name)
-                .font(.caption.weight(won ? .bold : .regular))
-                .lineLimit(2)
-                .minimumScaleFactor(0.7)
+            TeamNameStack(names: names, team: team, font: .caption.weight(won ? .bold : .regular), spacing: 0)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("\(sets)")
                 .font(.system(.title3, weight: .black).width(.expanded))
@@ -76,7 +74,7 @@ struct WatchResultView: View {
         .padding(.horizontal, 8).padding(.vertical, 6)
         .background(WatchStyle.surface, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(name + (won ? L10n.text(", winner", ", vincitore") : ""))
+        .accessibilityLabel(TeamNameStack.spoken(names, team: team) + (won ? L10n.text(", winner", ", vincitore") : ""))
         .accessibilityValue(L10n.text("Sets ", "Set ") + "\(sets)")
     }
 }

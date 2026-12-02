@@ -182,3 +182,37 @@ struct TeamMarker: View {
             .accessibilityHidden(true)
     }
 }
+
+/// Both players of a side, one per line, so neither name is cut to make room
+/// for the other. With no recorded names it shows the localized side name.
+struct TeamNameStack: View {
+    let names: [String]
+    let team: Team
+    var font: Font = .headline
+    var spacing: CGFloat = 1
+    var alignment: HorizontalAlignment = .leading
+    /// Lines each name may use. Small surfaces pass 1 and let the text shrink a little.
+    var lineLimit: Int? = 2
+
+    var body: some View {
+        VStack(alignment: alignment, spacing: spacing) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, name in
+                Text(name)
+                    .font(font)
+                    .lineLimit(lineLimit)
+                    .minimumScaleFactor(lineLimit == 1 ? 0.7 : 0.9)
+                    .multilineTextAlignment(alignment == .trailing ? .trailing : alignment == .center ? .center : .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Self.spoken(names, team: team))
+    }
+
+    private var lines: [String] { names.isEmpty ? [team.localizedName] : names }
+
+    /// "Anna and Luca" / "Anna e Luca" for VoiceOver.
+    static func spoken(_ names: [String], team: Team) -> String {
+        names.isEmpty ? team.localizedName : names.joined(separator: L10n.text(" and ", " e "))
+    }
+}

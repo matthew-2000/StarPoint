@@ -24,6 +24,7 @@ struct ContentView: View {
     @State private var pendingCount = 0
     @State private var storageError: String?
     @State private var savedMatch: CompletedMatch?
+    @State private var quickLineup: MatchSettings?
 
     private var display: ScoreDisplay? {
         session.display
@@ -103,7 +104,7 @@ struct ContentView: View {
                 } else if shouldShowStatusPill(display.statusText) || session.match.map({ ScoreEngine.gamePointState(for: $0) == .starPoint }) == true {
                     HStack {
                         Spacer()
-                        statusPill(localizedStatus(display.statusText))
+                        statusPill(statusLabel(display))
                         Spacer()
                     }
                     .frame(height: statusHeight)
@@ -190,7 +191,10 @@ struct ContentView: View {
                 }
                 .accessibilityElement(children: .combine)
                 if let match = session.match {
-                    resumeSummary(MatchSummaryDisplay(match: match), isCompact: true)
+                    VStack(spacing: 8) {
+                        WatchLineup(teamA: match.playerNames(.teamA), teamB: match.playerNames(.teamB))
+                        resumeSummary(MatchSummaryDisplay(match: match), isCompact: true)
+                    }
                         .padding(8)
                         .background(NightCourtSurface(cornerRadius: 16, showsCourt: false))
                     Button {
@@ -203,12 +207,7 @@ struct ContentView: View {
                         .buttonStyle(WatchSecondaryButtonStyle())
                 } else {
                     if let preparedMatch {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Label(preparedMatch.teamAName, systemImage: "square.fill").foregroundStyle(WatchStyle.lime)
-                            Label(preparedMatch.teamBName, systemImage: "square.fill").foregroundStyle(WatchStyle.coral)
-                        }
-                        .font(.caption.weight(.semibold)).labelStyle(WatchTeamLabelStyle())
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        WatchLineup(teamA: preparedMatch.playerNames(.teamA), teamB: preparedMatch.playerNames(.teamB))
                         .padding(10)
                         .background(NightCourtSurface(cornerRadius: 14, showsCourt: false))
                         Button(L10n.text("Play prepared match", "Gioca partita pronta")) {
@@ -223,6 +222,12 @@ struct ContentView: View {
                         .buttonStyle(WatchPrimaryButtonStyle())
                     }
                     if preparedMatch == nil {
+                        // The quick match uses the saved players: show who is on which button first.
+                        if let quickLineup {
+                            WatchLineup(teamA: quickLineup.playerNames(.teamA), teamB: quickLineup.playerNames(.teamB))
+                                .padding(10)
+                                .background(NightCourtSurface(cornerRadius: 14, showsCourt: false))
+                        }
                         quickMatchButton.buttonStyle(WatchPrimaryButtonStyle())
                     } else {
                         quickMatchButton.buttonStyle(WatchSecondaryButtonStyle())
@@ -282,6 +287,8 @@ struct ContentView: View {
             preparedMatch = nil
         } else { preparedMatch = configuration }
         pendingCount = syncTransport.pendingTransferCount
+        let settings = settingsStorage.loadMatchSettings()
+        quickLineup = settings.playerNames(.teamA).isEmpty && settings.playerNames(.teamB).isEmpty ? nil : settings
     }
 
     private func dismissStorageError() {
@@ -310,14 +317,20 @@ struct ContentView: View {
                 WKInterfaceDevice.current().play(.directionUp)
             } else { playTapHaptic() }
         } label: {
-            VStack(spacing: 2) {
-                Text(display.name)
-                    .font(.caption2.weight(.bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+            VStack(spacing: 1) {
+                // First names, one per line: both players stay visible on the narrow button.
+                VStack(spacing: 0) {
+                    ForEach(Array(buttonNames(team).enumerated()), id: \.offset) { _, name in
+                        Text(name)
+                            .font(.system(size: isCompact ? 10 : 11, weight: .bold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                    }
+                }
+                .accessibilityHidden(true)
 
                 Text(display.pointsText)
-                    .font(.scoreboard(size: isCompact ? 32 : 36))
+                    .font(.scoreboard(size: isCompact ? 28 : 34))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -335,9 +348,23 @@ struct ContentView: View {
         }
         .buttonStyle(.plain)
         .disabled(session.match?.status != .active)
-        .accessibilityLabel(L10n.text("Point for ", "Punto per ") + display.name)
+        .accessibilityLabel(L10n.text("Point for ", "Punto per ") + spokenTeam(team))
         .accessibilityValue(display.pointsText)
-        .accessibilityHint(L10n.text("Adds one point for ", "Aggiunge un punto a ") + display.name)
+        .accessibilityHint(L10n.text("Adds one point for ", "Aggiunge un punto a ") + spokenTeam(team))
+    }
+
+    private func buttonNames(_ team: Team) -> [String] {
+        let names = TeamNames.short(session.match?.playerNames(team) ?? [])
+        return names.isEmpty ? [team.localizedName] : names
+    }
+
+    private func spokenTeam(_ team: Team) -> String {
+        TeamNameStack.spoken(session.match?.playerNames(team) ?? [], team: team)
+    }
+
+    /// Points a status at the team it concerns: ◀ for the left (A) button, ▶ for the right (B) one.
+    private func pointing(_ text: String, at team: Team) -> String {
+        team == .teamA ? "◀︎ " + text : text + " ▶︎"
     }
 
     private func matchActionButton(
@@ -375,6 +402,20 @@ struct ContentView: View {
         return !hiddenStatuses.contains(status)
     }
 
+    /// Advantages point at the team's button instead of repeating its player names.
+    private func statusLabel(_ display: ScoreDisplay) -> String {
+        if let match = session.match, match.status == .active, !ScoreEngine.isTieBreak(in: match) {
+            switch ScoreEngine.gamePointState(for: match) {
+            case let .advantage(team):
+                return pointing(L10n.text("Advantage", "Vantaggio"), at: team)
+            case let .secondAdvantage(team):
+                return pointing(match.scoringMode == .starPoint ? L10n.text("2nd advantage", "2° vantaggio") : L10n.text("Advantage", "Vantaggio"), at: team)
+            default: break
+            }
+        }
+        return localizedStatus(display.statusText)
+    }
+
     private func localizedStatus(_ status: String) -> String {
         if status == "Deuce" { return L10n.text("Deuce", "Parità") }
         if status == "Tie-break" { return "Tie-break" }
@@ -403,14 +444,13 @@ struct ContentView: View {
     }
 
     private func pressureText(_ pressure: ScoreEngine.PressurePoint, display: ScoreDisplay) -> String {
-        let name = pressure.team == .teamA ? display.teamA.name : display.teamB.name
         let isStarPoint = session.match.map { ScoreEngine.gamePointState(for: $0) == .starPoint } == true
         let label: String
         switch pressure {
         case .matchPoint: label = "Match point"
         case .setPoint: label = "Set point"
         }
-        return (isStarPoint ? "★ " : "") + label + " · " + name
+        return pointing((isStarPoint ? "★ " : "") + label, at: pressure.team)
     }
 
     private func scoreStrip(display: ScoreDisplay, height: CGFloat) -> some View {
@@ -475,11 +515,6 @@ struct ContentView: View {
 
     private func resumeSummary(_ summary: MatchSummaryDisplay, isCompact: Bool) -> some View {
         VStack(spacing: isCompact ? 3 : 5) {
-            Text(summary.title)
-                .font((isCompact ? Font.caption2 : Font.caption).weight(.bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.65)
-
             HStack(spacing: 6) {
                 resumeMetric(title: L10n.text("Pts", "Pti"), value: summary.pointsText)
                 resumeMetric(title: L10n.text("Games", "Game"), value: summary.gamesText)
@@ -513,14 +548,4 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
-}
-
-/// Team names keep their own text colour; only the square marker carries the team colour.
-private struct WatchTeamLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 6) {
-            configuration.icon.font(.system(size: 7)).accessibilityHidden(true)
-            configuration.title.foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
-        }
-    }
 }
