@@ -12,11 +12,11 @@ struct CompetitivePortal: View {
             NavigationLink { MatchBalanceView(library: library) } label: {
                 entry(sp("Balance a match", "Equilibra una partita"), icon: "sportscourt")
             }
-        }.buttonStyle(.plain).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+        }.buttonStyle(.plain).background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
     }
     private func entry(_ title: String, icon: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(CourtStyle.teal).frame(width: 22)
+            Image(systemName: icon).foregroundStyle(Theme.accent).frame(width: 22)
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
             Spacer(minLength: 8)
             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
@@ -32,18 +32,33 @@ struct PlayerCompetitiveCard: View {
         if let rating = library.competitive.player(playerID) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(sp("Estimated rating", "Rating stimato")).font(.subheadline.weight(.semibold)).foregroundStyle(CourtStyle.teal)
+                    Text(sp("Estimated rating", "Rating stimato")).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     Spacer()
-                    Text(rating.provisional ? sp("Provisional", "Provvisorio") : sp("Estimate", "Stima")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(rating.provisional ? sp("Provisional", "Provvisorio") : sp("Estimate", "Stima"))
+                        .font(.caption.weight(.bold)).padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color.white.opacity(0.1), in: Capsule())
                 }
                 if rating.matches == 0 {
                     Text(sp("No rating evidence yet", "Nessuna evidenza per il rating")).font(.headline)
                     Text(sp("Record a decisive doubles result with four identified players. The starting reference of 1500 is not an observed level.", "Registra un risultato di doppio decisivo con quattro giocatori identificati. Il riferimento iniziale di 1500 non è un livello osservato.")).font(.subheadline).foregroundStyle(.secondary)
                 } else {
-                    Text(ratingNumber(rating.rating)).font(.system(.largeTitle, design: .rounded, weight: .heavy)).monospacedDigit()
-                    Text(intervalText(rating.lower, rating.upper)).font(.subheadline).monospacedDigit()
-                    Text(matchCount(rating.matches) + " · " + sp("All eligible history", "Tutto lo storico idoneo")).font(.caption).foregroundStyle(.secondary)
-                    Text(sp("Local strength estimate, adjusted for partners and opponents. Wider intervals mean less certainty.", "Stima della forza nel gruppo, tenendo conto di compagni e avversari. Un intervallo più ampio indica più incertezza.")).font(.caption).foregroundStyle(.secondary)
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(ratingNumber(rating.rating)).font(.scoreboard(.largeTitle, weight: .black)).monospacedDigit().foregroundStyle(Theme.lime)
+                        Text(matchCount(rating.matches)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        IntervalBar(value: rating.rating, lower: rating.lower, upper: rating.upper, scale: min(rating.lower, 1500) - 40 ... max(rating.upper, 1500) + 40)
+                        HStack {
+                            Text(ratingNumber(rating.lower)).monospacedDigit()
+                            Spacer()
+                            Text(sp("Approx. 95% interval", "Intervallo circa 95%"))
+                            Spacer()
+                            Text(ratingNumber(rating.upper)).monospacedDigit()
+                        }.font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(intervalText(rating.lower, rating.upper))
+                    Text(sp("Strength within your group, adjusted for partners and opponents. The thin mark is the 1500 starting reference; a wider band means less certainty.", "Forza nel tuo gruppo, tenendo conto di compagni e avversari. La tacca sottile è il riferimento iniziale 1500; una fascia più larga indica più incertezza.")).font(.caption).foregroundStyle(.secondary)
                     if showsHistory {
                         if !rating.history.isEmpty { ratingChart(rating.history) }
                         let pending = library.matches.filter { match in
@@ -58,22 +73,23 @@ struct PlayerCompetitiveCard: View {
                         }
                     }
                 }
-            }.padding(20).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 24))
+            }.nightPanel()
         }
     }
     private func ratingChart(_ history: [RatingHistoryPoint]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(sp("How the evidence changed", "Come cambiano le evidenze")).font(.subheadline.weight(.semibold))
+            Text(sp("Rating over time", "Rating nel tempo")).font(.subheadline.weight(.semibold))
             Chart(Array(history.enumerated()), id: \.offset) { _, point in
-                AreaMark(x: .value(sp("Date", "Data"), point.date), yStart: .value(sp("Lower 95%", "Limite inferiore 95%"), point.lower), yEnd: .value(sp("Upper 95%", "Limite superiore 95%"), point.upper)).foregroundStyle(CourtStyle.teal.opacity(0.13))
-                LineMark(x: .value(sp("Date", "Data"), point.date), y: .value("Rating", point.rating)).foregroundStyle(CourtStyle.teal)
-                PointMark(x: .value(sp("Date", "Data"), point.date), y: .value("Rating", point.rating)).symbolSize(14).foregroundStyle(CourtStyle.teal)
+                AreaMark(x: .value(sp("Date", "Data"), point.date), yStart: .value(sp("Lower 95%", "Limite inferiore 95%"), point.lower), yEnd: .value(sp("Upper 95%", "Limite superiore 95%"), point.upper)).foregroundStyle(Theme.lime.opacity(0.16))
+                LineMark(x: .value(sp("Date", "Data"), point.date), y: .value("Rating", point.rating)).foregroundStyle(Theme.lime).lineStyle(StrokeStyle(lineWidth: 2))
+                PointMark(x: .value(sp("Date", "Data"), point.date), y: .value("Rating", point.rating)).symbolSize(14).foregroundStyle(Theme.lime)
             }
+            .chartYScale(domain: .automatic(includesZero: false))
             .chartYAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { _ in AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(appLocale)) } }
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) { _ in AxisGridLine(); AxisValueLabel(format: .dateTime.day().month(.abbreviated).locale(appLocale)) } }
             .frame(height: 170)
             .accessibilityLabel(sp("Sequential rating estimates with 95 percent uncertainty intervals", "Stime cronologiche del rating con intervalli di incertezza al 95 per cento"))
-            Text(sp("Line: rating estimate · band: approximate 95% interval. Each estimate uses only results available by that date. This is changing evidence, not proof of improvement.", "Linea: rating stimato · fascia: intervallo approssimato al 95%. Ogni stima usa solo i risultati disponibili a quella data. Le evidenze cambiano: non è una prova di miglioramento.")).font(.caption).foregroundStyle(.secondary)
+            Text(sp("Line: estimate. Band: approximate 95% interval. Each point uses only results available by that date; a change is evidence, not proof of improvement.", "Linea: stima. Fascia: intervallo circa 95%. Ogni punto usa solo i risultati disponibili a quella data; un cambiamento è un indizio, non una prova di miglioramento.")).font(.caption).foregroundStyle(.secondary)
         }
     }
 }
@@ -88,7 +104,7 @@ struct CompetitiveInsightsView: View {
         if embedded { content }
         else {
             ScrollView { content.padding(20) }
-                .background(CourtStyle.background)
+                .background(Theme.background)
                 .navigationTitle(sp("Strength estimates", "Stime di forza"))
                 .navigationBarTitleDisplayMode(.inline)
         }
@@ -97,8 +113,7 @@ struct CompetitiveInsightsView: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(sp("Internal rating", "Rating interno")).font(.title2.weight(.bold))
-                Text(matchCount(library.competitive.eligibleMatches) + " · " + sp("All eligible history", "Tutto lo storico idoneo")).font(.subheadline.weight(.semibold)).foregroundStyle(CourtStyle.teal)
+                SectionHeading(title: sp("Internal rating", "Rating interno"), detail: matchCount(library.competitive.eligibleMatches))
                 Text(sp("Result filters do not apply here. Rating estimates strength within your group, accounting for partners and opponents. It is separate from Playtomic levels.", "Qui non si applicano i filtri dei risultati. Il rating stima la forza nel gruppo tenendo conto di compagni e avversari. È separato dai livelli Playtomic.")).font(.subheadline).foregroundStyle(.secondary)
             }
             NavigationLink { RatingComparisonView(library: library) } label: {
@@ -108,7 +123,7 @@ struct CompetitiveInsightsView: View {
                 Text(sp("Players", "Giocatori")).tag(false)
                 Text(sp("Pairs", "Coppie")).tag(true)
             }.pickerStyle(.segmented)
-            Text(sp("Ordered by estimate, not a proven hierarchy. Approximate 95% intervals that overlap do not establish a strength difference.", "Ordine per stima, non una gerarchia accertata. Intervalli approssimati al 95% sovrapposti non dimostrano una differenza di forza.")).font(.caption).foregroundStyle(.secondary)
+            Text(sp("Ordered by estimate. Each bar shows the approximate 95% interval on the same scale: bars that overlap do not establish a strength difference.", "Ordine per stima. Ogni barra mostra l'intervallo circa 95% sulla stessa scala: barre sovrapposte non dimostrano una differenza di forza.")).font(.caption).foregroundStyle(.secondary)
             if showsPairs { pairEstimates } else { playerEstimates }
             NavigationLink { CompetitiveValidationView(library: library) } label: {
                 competitiveRoute(sp("Can I trust the predictions?", "Quanto sono attendibili le previsioni?"), subtitle: sp("Historical checks and missing evidence", "Verifiche storiche e dati mancanti"), icon: "checkmark.shield")
@@ -126,17 +141,23 @@ struct CompetitiveInsightsView: View {
             ForEach(library.competitive.players) { entry in
                 if let player = library.players.first(where: { $0.id == entry.id }) {
                     NavigationLink { PlayerRatingDetail(library: library, playerID: player.id) } label: {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(alignment: .top, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .center, spacing: 10) {
                                 PlayerAvatar(player: player, size: 36)
-                                Text(player.displayName).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
-                                Text(entry.matches == 0 ? "—" : ratingNumber(entry.rating)).font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit()
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(player.displayName).font(.subheadline.weight(.semibold))
+                                    Text(matchCount(entry.matches) + (entry.matches > 0 && entry.provisional ? ", " + sp("provisional", "provvisorio") : "")).font(.caption).foregroundStyle(.secondary)
+                                }.frame(maxWidth: .infinity, alignment: .leading)
+                                Text(entry.matches == 0 ? "—" : ratingNumber(entry.rating)).font(.scoreboard(.title3, weight: .heavy)).monospacedDigit()
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                             }
-                            Text(matchCount(entry.matches) + (entry.matches > 0 && entry.provisional ? " · " + sp("Provisional estimate", "Stima provvisoria") : "")).font(.caption).foregroundStyle(.secondary)
-                            if entry.matches > 0 { Text(intervalText(entry.lower, entry.upper)).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
-                            else { Text(sp("No evidence yet", "Nessuna evidenza disponibile")).font(.caption).foregroundStyle(.secondary) }
-                        }.padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+                            if entry.matches > 0 {
+                                IntervalBar(value: entry.rating, lower: entry.lower, upper: entry.upper, scale: playerScale)
+                                    .accessibilityLabel(intervalText(entry.lower, entry.upper))
+                            } else { Text(sp("No evidence yet", "Nessuna evidenza disponibile")).font(.caption).foregroundStyle(.secondary) }
+                        }.surfaceCard()
+                        .accessibilityElement(children: .combine)
+                        .accessibilityValue(entry.matches > 0 ? intervalText(entry.lower, entry.upper) : "")
                     }.buttonStyle(.plain)
                 }
             }
@@ -144,6 +165,17 @@ struct CompetitiveInsightsView: View {
                 ContentUnavailableView(sp("No ratings yet", "Nessun rating"), systemImage: "chart.xyaxis.line", description: Text(sp("Add players and completed doubles results.", "Aggiungi giocatori e risultati di doppio completati.")))
             }
         }
+    }
+    private var playerScale: ClosedRange<Double> {
+        let rated = library.competitive.players.filter { $0.matches > 0 }
+        return sharedScale(lower: rated.map(\.lower), upper: rated.map(\.upper))
+    }
+    private var pairScale: ClosedRange<Double> {
+        sharedScale(lower: library.competitive.pairs.map(\.lower), upper: library.competitive.pairs.map(\.upper))
+    }
+    private func sharedScale(lower: [Double], upper: [Double]) -> ClosedRange<Double> {
+        let low = min(lower.min() ?? 1400, 1500), high = max(upper.max() ?? 1600, 1500)
+        return (low - 20)...(high + 20)
     }
     private var pairEstimates: some View {
         LazyVStack(spacing: 10) {
@@ -155,12 +187,14 @@ struct CompetitiveInsightsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .top, spacing: 12) {
                             Text(pair.playerIDs.map { competitiveName($0, library: library) }.joined(separator: " + ")).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
-                            Text(ratingNumber(pair.rating)).font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit()
-                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                            Text(ratingNumber(pair.rating)).font(.scoreboard(.title3, weight: .heavy)).monospacedDigit()
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
                         }
-                        Text(matchCount(pair.matches) + " · " + (pair.chemistryIdentified ? sp("Specific pair effect: model evidence", "Effetto specifico: evidenza nel modello") : sp("Specific effect uncertain", "Effetto specifico incerto"))).font(.caption).foregroundStyle(.secondary)
-                        Text(intervalText(pair.lower, pair.upper)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                    }.padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+                        IntervalBar(value: pair.rating, lower: pair.lower, upper: pair.upper, scale: pairScale)
+                        Text(matchCount(pair.matches) + ", " + (pair.chemistryIdentified ? sp("specific pair effect: model evidence", "effetto specifico: evidenza nel modello") : sp("specific effect uncertain", "effetto specifico incerto"))).font(.caption).foregroundStyle(.secondary)
+                    }.surfaceCard()
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(intervalText(pair.lower, pair.upper))
                 }.buttonStyle(.plain)
             }
         }
@@ -173,7 +207,7 @@ struct PlayerRatingDetail: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text(competitiveName(playerID, library: library)).font(.title2.weight(.bold))
+                Text(competitiveName(playerID, library: library)).font(.scoreboard(.title3, weight: .bold))
                 Text(sp("All eligible history · result filters do not apply", "Tutto lo storico idoneo · filtri dei risultati non applicati")).font(.caption).foregroundStyle(.secondary)
                 PlayerCompetitiveCard(library: library, playerID: playerID)
                 Text(sp("1500 is the starting reference. Higher ratings mean greater estimated strength within this group; they are not Playtomic levels.", "1500 è il riferimento iniziale. Un rating più alto indica una maggiore forza stimata nel gruppo; non è un livello Playtomic.")).font(.subheadline).foregroundStyle(.secondary)
@@ -190,7 +224,7 @@ struct PlayerRatingDetail: View {
                     Label(sp("Prepare a balanced match", "Prepara una partita equilibrata"), systemImage: "sportscourt")
                 }.buttonStyle(.bordered)
             }.padding(20)
-        }.background(CourtStyle.background).navigationTitle(sp("Player rating", "Rating giocatore")).navigationBarTitleDisplayMode(.inline)
+        }.background(Theme.background).navigationTitle(sp("Player rating", "Rating giocatore")).navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -216,7 +250,7 @@ private struct RatingComparisonView: View {
                     Text(sp("Choose two players to compare their local strength estimates and evidence.", "Scegli due giocatori per confrontare le stime di forza nel gruppo e le evidenze disponibili.")).foregroundStyle(.secondary)
                 }
             }.padding(20)
-        }.background(CourtStyle.background).navigationTitle(sp("Compare estimates", "Confronta stime")).navigationBarTitleDisplayMode(.inline)
+        }.background(Theme.background).navigationTitle(sp("Compare estimates", "Confronta stime")).navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -227,11 +261,12 @@ private struct CompetitivePairDetail: View {
         ScrollView {
             if let pair = library.competitive.pairs.first(where: { $0.id == pairID }) {
                 VStack(alignment: .leading, spacing: 24) {
-                    Text(pair.playerIDs.map { competitiveName($0, library: library) }.joined(separator: " + ")).font(.title2.weight(.bold))
+                    Text(pair.playerIDs.map { competitiveName($0, library: library) }.joined(separator: " + ")).font(.scoreboard(.title3, weight: .bold))
                     Text(sp("All eligible history · decisive doubles only", "Tutto lo storico idoneo · solo doppi con esito decisivo")).font(.caption).foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 12) {
                         Text(sp("Observed results", "Risultati osservati")).font(.headline)
-                        Text(percentage(Double(pair.wins) / Double(max(1, pair.matches)))) .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        Text(percentage(Double(pair.wins) / Double(max(1, pair.matches)))).font(.scoreboard(.largeTitle, weight: .black)).monospacedDigit()
+                        RateBar(wins: pair.wins, total: pair.matches)
                         Text("\(pair.wins) " + sp("wins from", "vittorie su") + " " + matchCount(pair.matches)).font(.subheadline)
                         let sourceIDs = pairSourceIDs(pair)
                         NavigationLink { StatisticMatchList(library: library, ids: sourceIDs) } label: { Label(sp("Review pair matches", "Rivedi le partite della coppia"), systemImage: "tennisball") }
@@ -253,7 +288,7 @@ private struct CompetitivePairDetail: View {
                     NavigationLink { MatchBalanceView(library: library) } label: { Label(sp("Prepare a balanced match", "Prepara una partita equilibrata"), systemImage: "sportscourt") }.buttonStyle(.bordered)
                 }.padding(20)
             }
-        }.background(CourtStyle.background).navigationTitle(sp("Pair analysis", "Analisi coppia")).navigationBarTitleDisplayMode(.inline)
+        }.background(Theme.background).navigationTitle(sp("Pair analysis", "Analisi coppia")).navigationBarTitleDisplayMode(.inline)
     }
     private func pairSourceIDs(_ pair: CompetitivePairRating) -> [UUID] {
         let pairSet = Set(pair.playerIDs)
@@ -269,7 +304,7 @@ private struct CompetitiveValidationView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 let check = library.competitive.validation
-                Text(sp("Predictions tested before the result", "Previsioni verificate prima del risultato")).font(.title2.weight(.bold))
+                Text(sp("Predictions tested before the result", "Previsioni verificate prima del risultato")).font(.scoreboard(.title3, weight: .bold))
                 Text(sp("Each historical prediction uses only earlier confirmed results. Current ratings use more data and are not this test.", "Ogni previsione storica usa solo risultati precedenti confermati. Il rating attuale usa più dati e non è questa verifica.")).font(.subheadline).foregroundStyle(.secondary)
                 if check.matches > 0 {
                     Text(matchCount(check.matches) + " · " + sp("historical predictions", "previsioni storiche")).font(.headline)
@@ -278,7 +313,11 @@ private struct CompetitiveValidationView: View {
                         validationMetric("Brier", value: check.brierScore, baseline: check.baselineBrier ?? 0.25)
                         Divider()
                         validationMetric("Log loss", value: check.logLoss, baseline: check.baselineLogLoss ?? log(2))
-                    }.padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+                    }.surfaceCard()
+                    if let brier = check.brierScore {
+                        Label(brier < (check.baselineBrier ?? 0.25) ? sp("The model did better than always guessing 50%.", "Il modello ha fatto meglio di una previsione sempre al 50%.") : sp("The model did not beat always guessing 50%.", "Il modello non ha fatto meglio di una previsione sempre al 50%."), systemImage: brier < (check.baselineBrier ?? 0.25) ? "checkmark.circle" : "exclamationmark.triangle")
+                            .font(.subheadline.weight(.semibold))
+                    }
                     Text(sp("These checks describe this archive. Small or selected samples do not establish reliable predictions for other groups.", "Queste verifiche descrivono questo storico. Campioni piccoli o selezionati non dimostrano previsioni affidabili per altri gruppi.")).font(.caption).foregroundStyle(.secondary)
                 } else {
                     ContentUnavailableView(sp("No historical check yet", "Nessuna verifica storica disponibile"), systemImage: "checkmark.shield", description: Text(sp("Earlier confirmed results are needed before a later match can be tested.", "Servono risultati precedenti confermati prima di poter verificare una partita successiva.")))
@@ -294,26 +333,42 @@ private struct CompetitiveValidationView: View {
                     Text("\(library.competitive.excludedMatches) " + sp("archive records outside the estimate: planned, cancelled, interrupted, drawn or without a valid decisive doubles result and four distinct identities.", "record fuori dalla stima: pianificati, annullati, interrotti, pareggi o senza un risultato decisivo valido di doppio con quattro identità distinte.")).font(.caption).foregroundStyle(.secondary)
                 }
             }.padding(20)
-        }.background(CourtStyle.background).navigationTitle(sp("Prediction reliability", "Attendibilità previsioni")).navigationBarTitleDisplayMode(.inline)
+        }.background(Theme.background).navigationTitle(sp("Prediction reliability", "Attendibilità previsioni")).navigationBarTitleDisplayMode(.inline)
     }
     private func validationMetric(_ title: String, value: Double?, baseline: Double) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let top = max(value ?? 0, baseline) * 1.1
+        return VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline)
-            LabeledContent(sp("Model error", "Errore del modello"), value: value.map { $0.formatted(.number.precision(.fractionLength(3))) } ?? "—")
-            LabeledContent(sp("Always 50%", "Sempre 50%"), value: baseline.formatted(.number.precision(.fractionLength(3))))
-        }.font(.subheadline).monospacedDigit()
+            errorBar(sp("Model", "Modello"), value: value, top: top, color: Theme.accent)
+            errorBar(sp("Always 50%", "Sempre 50%"), value: baseline, top: top, color: Theme.neutral)
+            Text(sp("Shorter bar is better.", "Barra più corta = meglio.")).font(.caption2).foregroundStyle(.secondary)
+        }
+    }
+    private func errorBar(_ title: String, value: Double?, top: Double, color: Color) -> some View {
+        HStack(spacing: 10) {
+            Text(title).font(.caption.weight(.semibold)).frame(width: 92, alignment: .leading)
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.sunken)
+                    if let value, top > 0 { Capsule().fill(color).frame(width: proxy.size.width * value / top) }
+                }
+            }.frame(height: 10)
+            Text(value.map { $0.formatted(.number.precision(.fractionLength(3))) } ?? "—").font(.caption.weight(.semibold)).monospacedDigit().frame(minWidth: 44, alignment: .trailing)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
 private func competitiveRoute(_ title: String, subtitle: String, icon: String) -> some View {
     HStack(alignment: .center, spacing: 12) {
-        Image(systemName: icon).foregroundStyle(CourtStyle.teal).frame(width: 24)
+        Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.accent)
+            .frame(width: 34, height: 34).background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         VStack(alignment: .leading, spacing: 5) {
             Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
             Text(subtitle).font(.caption).foregroundStyle(.secondary)
         }.frame(maxWidth: .infinity, alignment: .leading)
         Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
-    }.padding(16).frame(minHeight: 54).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+    }.frame(minHeight: 54).surfaceCard()
 }
 
 private func competitiveEvidenceMatches(_ library: LibraryModel) -> [CompletedMatch] {
@@ -354,7 +409,7 @@ struct MatchBalanceView: View {
                             PlayerSelectionMenu(title: sp("Player", "Giocatore") + " \(index + 1)", players: availablePlayers(for: index), selection: $selected[index])
                         }
                     }
-                }.padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+                }.surfaceCard()
 
                 if let chosen {
                     Text(sp("Choose a pairing", "Scegli la formazione")).font(.headline)
@@ -379,7 +434,7 @@ struct MatchBalanceView: View {
                 }.buttonStyle(CourtButtonStyle()).padding(.horizontal, 20).padding(.vertical, 12).background(.bar)
             }
         }
-        .background(CourtStyle.background)
+        .background(Theme.background)
         .navigationTitle(sp("Balance a match", "Equilibra partita"))
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: selected) { _, _ in selectedConfiguration = nil }
@@ -389,7 +444,7 @@ struct MatchBalanceView: View {
             }
         }
         .sheet(item: $draft) { draft in
-            NavigationStack { MatchEditorView(library: library, existing: nil, initialParticipants: participants(draft), initialStatus: .planned) }.tint(CourtStyle.teal)
+            NavigationStack { MatchEditorView(library: library, existing: nil, initialParticipants: participants(draft), initialStatus: .planned) }.tint(Theme.accent)
         }
     }
     private func availablePlayers(for slot: Int) -> [Player] {
@@ -413,8 +468,9 @@ struct MatchBalanceView: View {
                 Text(title).font(.caption.weight(.semibold)).multilineTextAlignment(.center)
                 Text(probabilities).font(.subheadline.weight(.bold)).monospacedDigit()
             }.frame(maxWidth: .infinity, minHeight: 48).padding(10)
-                .foregroundStyle(isChosen ? CourtStyle.ink : Color.primary)
-                .background(isChosen ? CourtStyle.lime : CourtStyle.surface, in: RoundedRectangle(cornerRadius: 14))
+                .foregroundStyle(isChosen ? Theme.night : Color.primary)
+                .background(isChosen ? Theme.lime : Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Theme.Radius.control, style: .continuous).strokeBorder(isChosen ? .clear : Theme.line, lineWidth: 0.5))
         }.buttonStyle(.plain)
             .accessibilityLabel(title + ": " + teams + ". " + spokenProbability)
             .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -423,19 +479,17 @@ struct MatchBalanceView: View {
         VStack(spacing: 12) {
             courtHeader(sp("Team A", "Squadra A"), probability: match.prediction.probability)
             courtPair(match.teamA)
-            Rectangle().fill(.white.opacity(0.35)).frame(height: 1).padding(.vertical, 8).accessibilityHidden(true)
+            Rectangle().fill(Theme.lime.opacity(0.45)).frame(height: 2).padding(.vertical, 8).accessibilityHidden(true)
             courtPair(match.teamB)
             courtHeader(sp("Team B", "Squadra B"), probability: 1 - match.prediction.probability)
-        }.padding(18).background {
-            CourtStyle.ink.overlay { CourtLines().stroke(.white.opacity(0.1), lineWidth: 1).accessibilityHidden(true) }
-        }.clipShape(RoundedRectangle(cornerRadius: 24))
+        }.nightPanel(padding: 18)
     }
     private func courtHeader(_ title: String, probability: Double) -> some View {
         HStack {
             Text(title).font(.caption.weight(.bold))
             Spacer()
-            Text(percentage(probability)).font(.system(.title2, design: .rounded, weight: .bold)).monospacedDigit()
-        }.foregroundStyle(CourtStyle.lime).accessibilityElement(children: .ignore)
+            Text(percentage(probability)).font(.scoreboard(.title2, weight: .heavy)).monospacedDigit()
+        }.foregroundStyle(Theme.lime).accessibilityElement(children: .ignore)
             .accessibilityLabel(title + " · " + sp("Win probability", "Probabilità di vittoria") + " " + percentage(probability))
     }
     private func courtPair(_ ids: [UUID]) -> some View {
@@ -469,7 +523,7 @@ struct PredictionSummary: View {
             }
             Text(sp("Team A · approximate 95% interval", "Squadra A · intervallo approssimato 95%") + ": " + percentage(prediction.lower) + "–" + percentage(prediction.upper)).font(.caption).foregroundStyle(.secondary)
             if prediction.provisional { Text(sp("Limited data: the prediction is uncertain.", "Dati limitati: previsione incerta.")).font(.caption).foregroundStyle(.secondary) }
-        }.padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+        }.surfaceCard()
     }
 }
 
@@ -493,7 +547,7 @@ private struct PlayerSelectionMenu: View {
                     Text(value).font(.subheadline.weight(.semibold)).foregroundStyle(Color.primary)
                         .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold)).foregroundStyle(CourtStyle.teal)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
                 }
             }.frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.vertical, 4).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(title).accessibilityValue(value)
@@ -520,7 +574,7 @@ struct CompetitiveMethodView: View {
                 Text(sp("The current estimate uses all eligible stored results. Historical charts and prediction checks are rebuilt in time order, without future results. Unconfirmed dates and overlaps are excluded from temporal checks. No automatic skill drift is assumed between matches.", "La stima attuale usa tutti i risultati archiviati idonei. Grafici e verifiche storiche sono ricostruiti in ordine temporale, senza risultati futuri. Date non confermate e sovrapposizioni sono escluse dalle verifiche temporali. Non si presume una variazione automatica della forza tra le partite."))
                 Text(sp("These are local comparisons within your recorded group. They are not a universal padel level or a promise of future results.", "Sono confronti locali nel gruppo registrato. Non rappresentano un livello universale di padel o una promessa sui risultati futuri.")).foregroundStyle(.secondary)
             }.padding(22)
-        }.background(CourtStyle.background)
+        }.background(Theme.background)
         .navigationTitle(sp("Methodology", "Metodologia"))
         .navigationBarTitleDisplayMode(.inline)
     }

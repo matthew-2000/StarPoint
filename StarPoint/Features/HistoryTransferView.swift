@@ -15,7 +15,7 @@ struct HistoryTransferView: View {
         Form {
             Section {
                 Label(sp("Your history, on your device", "Il tuo storico, sul tuo dispositivo"), systemImage: "externaldrive.badge.person.crop")
-                    .font(.headline).foregroundStyle(CourtStyle.teal)
+                    .font(.headline).foregroundStyle(Theme.accent)
                 Text(sp("Import a local file, review the results and associate each identity before saving. Existing matches and Watch scoring remain available.", "Importa un file locale, controlla i risultati e associa ogni identità prima di salvare. Archivio esistente e punteggio Watch restano disponibili."))
                     .font(.subheadline).foregroundStyle(.secondary)
                 Button { importing = true } label: {
@@ -39,7 +39,7 @@ struct HistoryTransferView: View {
                     .font(.subheadline).foregroundStyle(.secondary)
             }
         }
-        .tint(CourtStyle.teal)
+        .tint(Theme.accent)
         .navigationTitle(sp("Import & export", "Importa ed esporta"))
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .commaSeparatedText, .plainText, .data]) { result in
@@ -109,7 +109,7 @@ private struct HistoryImportPreviewView: View {
                 ForEach(preview.players) { player in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(player.name).font(.headline)
-                        if player.isOwner { Label(sp("Owner from file", "Proprietario indicato nel file"), systemImage: "person.crop.circle.badge.checkmark").font(.caption).foregroundStyle(CourtStyle.teal) }
+                        if player.isOwner { Label(sp("Owner from file", "Proprietario indicato nel file"), systemImage: "person.crop.circle.badge.checkmark").font(.caption).foregroundStyle(Theme.accent) }
                         Picker(sp("Save as", "Salva come"), selection: selection(for: player.id)) {
                             Text(library.players.contains(where: { $0.id == player.id }) ? sp("Keep this identity", "Mantieni questa identità") : sp("Create separate profile", "Crea profilo distinto")).tag(UUID?.none)
                             ForEach(library.players) { existing in
@@ -146,7 +146,7 @@ private struct HistoryImportPreviewView: View {
                 }
             }
         }
-        .tint(CourtStyle.teal)
+        .tint(Theme.accent)
         .navigationTitle(sp("Import preview", "Anteprima importazione"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -286,7 +286,7 @@ struct ImportedRecordView: View {
                 Section { Text(sp("No external provenance recorded.", "Nessuna provenienza esterna registrata.")) }
             }
         }
-        .tint(CourtStyle.teal)
+        .tint(Theme.accent)
         .navigationTitle(sp("Source & verification", "Fonte e verifica"))
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {

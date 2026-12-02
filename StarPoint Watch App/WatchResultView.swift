@@ -29,7 +29,7 @@ struct WatchResultView: View {
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(.secondary)
                                 Text("\(set.teamAGames)–\(set.teamBGames)")
-                                    .font(.caption.weight(.bold))
+                                    .font(.system(.caption, weight: .heavy).width(.expanded))
                                     .monospacedDigit()
                             }
                             .frame(maxWidth: .infinity)
@@ -61,16 +61,15 @@ struct WatchResultView: View {
     private func teamRow(_ team: Team, name: String, sets: Int) -> some View {
         let won = match.status == .complete && match.outcome.winner == team
         return HStack(spacing: 6) {
-            Image(systemName: won ? "trophy.fill" : "circle")
-                .font(.caption2)
-                .foregroundStyle(won ? WatchStyle.teamColor(team) : Color.secondary.opacity(0.5))
+            TeamMarker(team: team, size: 8)
+            if won { Image(systemName: "trophy.fill").font(.caption2).foregroundStyle(WatchStyle.teamColor(team)) }
             Text(name)
                 .font(.caption.weight(won ? .bold : .regular))
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("\(sets)")
-                .font(.system(.title3, design: .rounded, weight: .black))
+                .font(.system(.title3, weight: .black).width(.expanded))
                 .monospacedDigit()
                 .foregroundStyle(won ? WatchStyle.teamColor(team) : .primary)
         }

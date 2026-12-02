@@ -26,12 +26,12 @@ struct PlayerDirectoryView: View {
                             let stats = StatisticsEngine.summary(playerID: player.id, matches: library.matches)
                             Text(matchCount(stats.played)).font(.caption).foregroundStyle(.secondary)
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                        }.padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+                        }.surfaceCard()
                     }.buttonStyle(.plain)
                 }
             }.padding(20)
         }
-        .background(CourtStyle.background)
+        .background(Theme.background)
         .searchable(text: $search, prompt: sp("Find a player", "Cerca un giocatore"))
         .navigationTitle(sp("Players", "Giocatori"))
     }
@@ -111,45 +111,54 @@ struct PlayerProfileView: View {
             if let player {
                 let stats = StatisticsEngine.summary(playerID: playerID, matches: library.matches)
                 VStack(alignment: .leading, spacing: 26) {
-                    HStack(alignment: .top, spacing: 20) {
-                        PlayerAvatar(player: player, size: 84)
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(player.displayName).font(.system(.largeTitle, design: .rounded, weight: .bold))
-                            Text(player.preferredSide.localizedName).foregroundStyle(.secondary)
-                            if player.isOwner { Label(sp("Your profile", "Il tuo profilo"), systemImage: "star.fill").font(.caption.weight(.semibold)).foregroundStyle(CourtStyle.teal) }
+                    VStack(alignment: .leading, spacing: 18) {
+                        HStack(alignment: .center, spacing: 16) {
+                            PlayerAvatar(player: player, size: 72)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(player.displayName).font(.scoreboard(.title2, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+                                Text(sp("Side", "Lato") + ": " + player.preferredSide.localizedName).font(.subheadline).foregroundStyle(.secondary)
+                                if player.isOwner { Label(sp("Your profile", "Il tuo profilo"), systemImage: "star.fill").font(.caption.weight(.semibold)).foregroundStyle(Theme.lime) }
+                            }
                         }
+                        HStack(alignment: .firstTextBaseline, spacing: 24) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(percentage(stats.winRate)).font(.scoreboard(.largeTitle, weight: .black)).monospacedDigit().foregroundStyle(Theme.lime)
+                                Text(sp("Wins", "Vittorie")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            }.accessibilityElement(children: .combine)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(stats.played)").font(.scoreboard(.title, weight: .heavy)).monospacedDigit()
+                                Text(sp("Played, all time", "Giocate, tutto lo storico")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            }.accessibilityElement(children: .combine)
+                        }
+                        if stats.decided > 0 { ResultSplitBar(wins: stats.wins, draws: stats.draws, losses: stats.losses) }
                     }
+                    .nightPanel()
                     VStack(alignment: .leading, spacing: 14) {
-                        SectionHeading(title: sp("Recorded results", "Risultati registrati"))
-                        Text(matchCount(stats.played) + " · " + sp("All time", "Tutto lo storico")).font(.subheadline).foregroundStyle(.secondary)
-                        ViewThatFits(in: .horizontal) {
-                            HStack {
-                                MetricLine(value: percentage(stats.winRate), title: sp("Wins", "Vittorie"))
-                                MetricLine(value: "\(stats.wins) / \(stats.decided)", title: sp("Known outcomes", "Esiti noti"))
-                            }
-                            VStack(alignment: .leading, spacing: 12) {
-                                MetricLine(value: percentage(stats.winRate), title: sp("Wins", "Vittorie"))
-                                MetricLine(value: "\(stats.wins) / \(stats.decided)", title: sp("Known outcomes", "Esiti noti"))
-                            }
-                        }
+                        SectionHeading(title: sp("Recent form", "Forma recente"))
                         RecentFormView(form: stats.recentForm)
                         NavigationLink { AnalyticsView(library: library, playerID: playerID) } label: {
                             Label(sp("Results, partners & opponents", "Risultati, compagni e avversari"), systemImage: "chart.bar.xaxis")
-                                .frame(minHeight: 44)
+                                .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                         }
                     }
                     NavigationLink {
                         PlayerRatingDetail(library: library, playerID: playerID)
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Label(sp("Estimated strength", "Forza stimata"), systemImage: "chart.xyaxis.line").font(.headline)
+                            HStack {
+                                Label(sp("Estimated strength", "Forza stimata"), systemImage: "chart.xyaxis.line").font(.headline)
+                                Spacer()
+                                if let rating = library.competitive.player(playerID), rating.matches > 0 {
+                                    Text(rating.rating.formatted(.number.precision(.fractionLength(0)))).font(.scoreboard(.title3, weight: .heavy)).monospacedDigit()
+                                }
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
+                            }
                             Text(sp("Internal rating, uncertainty and evidence over time", "Rating interno, incertezza ed evidenze nel tempo")).font(.subheadline).foregroundStyle(.secondary)
-                        }.frame(maxWidth: .infinity, minHeight: 60, alignment: .leading).padding(16)
-                            .background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+                        }.frame(minHeight: 60, alignment: .leading).surfaceCard()
                     }.buttonStyle(.plain)
                     if !player.notes.isEmpty { Text(player.notes).font(.body).foregroundStyle(.secondary) }
-                    SectionHeading(title: sp("History", "Storico"))
                     let history = library.sortedMatches.filter { $0.participants.contains(where: { $0.playerID == playerID }) }
+                    SectionHeading(title: sp("History", "Storico"), detail: matchCount(history.count))
                     if history.isEmpty { ContentUnavailableView(sp("No matches yet", "Nessuna partita"), systemImage: "tennisball") }
                     ForEach(history) { match in
                         NavigationLink { MatchReviewView(library: library, matchID: match.id) } label: { MatchScoreboard(match: match, compact: true, perspectivePlayerID: playerID) }.buttonStyle(.plain)
@@ -157,7 +166,7 @@ struct PlayerProfileView: View {
                 }.padding(20)
             }
         }
-        .background(CourtStyle.background)
+        .background(Theme.background)
         .navigationTitle(sp("Player profile", "Profilo giocatore"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(sp("Edit", "Modifica")) { if let player { editor = .player(player) } } } }

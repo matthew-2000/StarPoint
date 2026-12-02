@@ -23,7 +23,7 @@ struct ContentView: View {
             NavigationStack { AnalyticsView(library: library).toolbar { settingsButton } }
                 .tabItem { Label(sp("Statistics", "Statistiche"), systemImage: "chart.xyaxis.line") }.tag(3)
         }
-        .tint(CourtStyle.teal)
+        .tint(Theme.accent)
         .sheet(item: $sheet) { item in
             NavigationStack {
                 switch item {
@@ -31,7 +31,7 @@ struct ContentView: View {
                 case .player(let player): PlayerEditorView(library: library, existing: player)
                 case .settings: LibrarySettingsView(library: library)
                 }
-            }.tint(CourtStyle.teal)
+            }.tint(Theme.accent)
         }
         .alert(sp("Storage needs attention", "Controlla i dati locali"), isPresented: Binding(get: { library.error != nil }, set: { if !$0 { library.dismissError() } })) {
             Button("OK") { library.dismissError() }

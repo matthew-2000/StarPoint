@@ -27,7 +27,7 @@ Use WatchConnectivity for roster, settings, prepared matches and completed resul
 
 ## Design and accessibility
 
-Use a coherent sporting identity: ink/teal surfaces, lime accents, strong numeric hierarchy and restrained court geometry. Adapt to light/dark appearances and platform conventions. Watch needs large point targets, immediate readable scores, reachable undo, protected destructive actions and useful haptics. Preserve compact-watch layouts and suppress redundant scoring-mode pills during ordinary play.
+Use a coherent sporting identity: ink/teal surfaces, lime accents, strong numeric hierarchy and restrained court geometry. Take colours, scoreboard fonts, radii and surfaces from `Shared/Design/Theme.swift`; do not hard-code new colours in views. Adapt to light/dark appearances and platform conventions. Watch needs large point targets, immediate readable scores, reachable undo, protected destructive actions and useful haptics. Preserve compact-watch layouts and suppress redundant scoring-mode pills during ordinary play.
 
 Support Dynamic Type, VoiceOver, Reduce Motion and adequate contrast. Wins and losses require text or symbols as well as color. New and changed UI supports Italian and English consistently. Empty and error states must be useful; no placeholder screens, simulated statistics or inactive buttons.
 

@@ -29,8 +29,8 @@ struct MatchArchiveView: View {
                               systemImage: "line.3.horizontal.decrease")
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 14).padding(.vertical, 10)
-                            .foregroundStyle(activeFilterCount > 0 ? CourtStyle.ink : Color.primary)
-                            .background(activeFilterCount > 0 ? CourtStyle.lime : CourtStyle.surface, in: Capsule())
+                            .foregroundStyle(activeFilterCount > 0 ? Theme.ink : Color.primary)
+                            .background(activeFilterCount > 0 ? Theme.lime : Theme.surface, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(sp("Filter matches", "Filtra partite"))
@@ -48,19 +48,19 @@ struct MatchArchiveView: View {
                     } header: {
                         HStack {
                             Text(group.month, format: .dateTime.month(.wide).year().locale(appLocale))
-                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .font(.scoreboard(.headline, weight: .bold))
                             Spacer()
                             Text(matchCount(group.matches.count)).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         }
                         .padding(.vertical, 8)
                         .frame(maxWidth: .infinity)
-                        .background(CourtStyle.background)
+                        .background(Theme.background)
                         .accessibilityAddTraits(.isHeader)
                     }
                 }
             }.padding(20)
         }
-        .background(CourtStyle.background)
+        .background(Theme.background)
         .navigationTitle(sp("Matches", "Partite"))
         .searchable(text: $search, prompt: sp("Players, court, notes", "Giocatori, campo, note"))
     }
@@ -90,7 +90,7 @@ struct MatchArchiveView: View {
                 ForEach(ScoringMode.allCases, id: \.self) { Text($0.displayName).tag(Optional($0)) }
             }
         }
-        .padding(16).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+        .surfaceCard()
     }
     private var activeFilterCount: Int {
         [period != 0, playerID != nil, partnerID != nil, opponentID != nil, outcome != nil, scoringMode != nil].filter { $0 }.count
@@ -154,15 +154,18 @@ struct MatchReviewView: View {
                         Label(sp("Interrupted · no winner recorded", "Interrotta · nessun vincitore"), systemImage: "pause.circle").font(.subheadline).foregroundStyle(.secondary)
                     }
                     if !match.venue.isEmpty { Label(match.venue, systemImage: "mappin.and.ellipse").font(.headline) }
-                    HStack {
-                        MetricLine(value: match.duration.map(minutesText) ?? "—", title: sp("Duration", "Durata"))
-                        MetricLine(value: match.importMetadata?.scoringModeKnown == false ? sp("Not recorded", "Non registrato") : match.scoringMode.displayName, title: sp("Scoring", "Punteggio"))
+                    HStack(alignment: .top, spacing: 10) {
+                        StatTile(value: match.duration.map(minutesText) ?? "—", title: sp("Duration", "Durata"), footnote: match.duration == nil ? sp("Not recorded", "Non registrata") : nil)
+                        StatTile(value: match.importMetadata?.scoringModeKnown == false ? "—" : match.scoringMode.displayName, title: sp("Scoring", "Punteggio"), footnote: match.importMetadata?.scoringModeKnown == false ? sp("Not recorded", "Non registrato") : nil)
                     }
                     VStack(alignment: .leading, spacing: 14) {
                         SectionHeading(title: sp("On court", "In campo"))
                         ForEach([Team.teamA, .teamB], id: \.self) { team in
                             VStack(alignment: .leading, spacing: 10) {
-                                Text(team == .teamA ? sp("TEAM A", "SQUADRA A") : sp("TEAM B", "SQUADRA B")).font(.caption.weight(.bold)).tracking(1.5).foregroundStyle(CourtStyle.teal)
+                                HStack(spacing: 8) {
+                                    TeamMarker(team: team)
+                                    Text(team == .teamA ? sp("Team A", "Squadra A") : sp("Team B", "Squadra B")).font(.caption.weight(.bold)).foregroundStyle(Theme.team(team))
+                                }
                                 let entries = match.participants.filter { $0.team == team }
                                 if entries.isEmpty { Text(team == .teamA ? match.teamAName : match.teamBName).font(.headline) }
                                 ForEach(entries) { entry in
@@ -174,15 +177,15 @@ struct MatchReviewView: View {
                                         Text(entry.side.localizedName).font(.caption).foregroundStyle(.secondary)
                                     }
                                 }
-                            }.padding(16).frame(maxWidth: .infinity, alignment: .leading).background(CourtStyle.surface, in: RoundedRectangle(cornerRadius: 20))
+                            }.surfaceCard()
                         }
                     }
                     if !match.events.isEmpty {
                         VStack(alignment: .leading, spacing: 14) {
                             SectionHeading(title: sp("Match timeline", "Cronologia partita"))
-                            HStack {
-                                MetricLine(value: "\(match.events.count)", title: sp("Recorded points", "Punti registrati"))
-                                MetricLine(value: "\(match.events.filter(\.isDecidingPoint).count)", title: sp("Deciding points", "Punti decisivi"))
+                            HStack(alignment: .top, spacing: 10) {
+                                StatTile(value: "\(match.events.count)", title: sp("Recorded points", "Punti registrati"))
+                                StatTile(value: "\(match.events.filter(\.isDecidingPoint).count)", title: sp("Deciding points", "Punti decisivi"))
                             }
                             NavigationLink { PointTimelineView(match: match) } label: { Label(sp("Explore every point", "Esplora tutti i punti"), systemImage: "list.bullet.rectangle") }.buttonStyle(.bordered)
                         }
@@ -204,7 +207,7 @@ struct MatchReviewView: View {
                 }.padding(20)
             }
         }
-        .background(CourtStyle.background)
+        .background(Theme.background)
         .navigationTitle(sp("Match review", "Dettaglio partita"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(sp("Edit", "Modifica")) { if let match { editor = .match(match) } } } }
@@ -232,8 +235,10 @@ struct PointTimelineView: View {
             if !entries.isEmpty {
                 Section {
                     Chart(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                        AreaMark(x: .value(sp("Point", "Punto"), index + 1), y: .value(sp("Point balance A / B", "Saldo punti A / B"), entry.pointBalance))
+                            .foregroundStyle(Theme.accent.opacity(0.15))
                         LineMark(x: .value(sp("Point", "Punto"), index + 1), y: .value(sp("Point balance A / B", "Saldo punti A / B"), entry.pointBalance))
-                            .foregroundStyle(CourtStyle.teal)
+                            .foregroundStyle(Theme.accent).lineStyle(StrokeStyle(lineWidth: 2))
                         RuleMark(y: .value(sp("Level", "Parità"), 0)).foregroundStyle(.secondary.opacity(0.3))
                     }
                     .frame(height: 170)
@@ -243,17 +248,17 @@ struct PointTimelineView: View {
                 Section(sp("Score after each point", "Punteggio dopo ogni punto")) {
                     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
                         HStack(alignment: .top, spacing: 14) {
-                            Text("\(index + 1)").font(.system(.title3, design: .rounded, weight: .bold)).foregroundStyle(CourtStyle.teal).frame(minWidth: 30)
+                            Text("\(index + 1)").font(.scoreboard(.title3, weight: .bold)).foregroundStyle(Theme.accent).frame(minWidth: 30)
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(entry.team == .teamA ? match.teamAName : match.teamBName).font(.subheadline.weight(.semibold))
                                 Text(sp("Set", "Set") + " \(entry.setNumber) · " + sp("Game", "Game") + " \(entry.gameNumber)").font(.caption).foregroundStyle(.secondary)
                                 Text("\(entry.pointsA)–\(entry.pointsB)")
-                                    .font(.system(.title3, design: .rounded, weight: .bold)).monospacedDigit()
+                                    .font(.scoreboard(.title3, weight: .bold)).monospacedDigit()
                                 Text(sp("Games", "Game") + " \(entry.gamesA)–\(entry.gamesB) · " + sp("Sets", "Set") + " \(entry.setsA)–\(entry.setsB)").font(.caption).foregroundStyle(.secondary)
-                                if entry.setWinner != nil { Label(sp("Set won", "Set vinto"), systemImage: "flag.checkered").font(.caption.weight(.semibold)).foregroundStyle(CourtStyle.teal) }
-                                else if entry.gameWinner != nil { Label(sp("Game won", "Game vinto"), systemImage: "checkmark.circle").font(.caption.weight(.semibold)).foregroundStyle(CourtStyle.teal) }
+                                if entry.setWinner != nil { Label(sp("Set won", "Set vinto"), systemImage: "flag.checkered").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent) }
+                                else if entry.gameWinner != nil { Label(sp("Game won", "Game vinto"), systemImage: "checkmark.circle").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent) }
                                 if entry.isTieBreak { Text("Tie-break").font(.caption.weight(.semibold)) }
-                                if entry.isDecidingPoint { Label(sp("Deciding point", "Punto decisivo"), systemImage: "sparkle").font(.caption).foregroundStyle(CourtStyle.teal) }
+                                if entry.isDecidingPoint { Label(sp("Deciding point", "Punto decisivo"), systemImage: "sparkle").font(.caption).foregroundStyle(Theme.accent) }
                             }
                             Spacer(minLength: 0)
                             Text(entry.timestamp, format: .dateTime.hour().minute().locale(appLocale)).font(.caption).foregroundStyle(.secondary)
@@ -264,6 +269,8 @@ struct PointTimelineView: View {
                 ContentUnavailableView(sp("Timeline unavailable", "Cronologia non disponibile"), systemImage: "clock", description: Text(sp("This record does not contain a complete point history.", "Questa partita non contiene una cronologia completa dei punti.")))
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
         .navigationTitle(sp("Point timeline", "Cronologia punti"))
         .navigationBarTitleDisplayMode(.inline)
     }

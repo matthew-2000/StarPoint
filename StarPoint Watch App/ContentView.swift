@@ -65,8 +65,9 @@ struct ContentView: View {
             let statusHeight: CGFloat = compact ? 20 : 24
             let scoreHeight: CGFloat = compact ? 24 : 28
             let actionHeight: CGFloat = 44
-            let fixedHeight = statusHeight + scoreHeight + actionHeight + spacing * 3 + verticalPadding * 2
-            let panelHeight = min(max(proxy.size.height - fixedHeight, compact ? 62 : 76), compact ? 78 : 94)
+            let showsStatus = display.pressurePoint != nil || shouldShowStatusPill(display.statusText) || session.match.map({ ScoreEngine.gamePointState(for: $0) == .starPoint }) == true
+            let fixedHeight = (showsStatus ? statusHeight + spacing : 0) + scoreHeight + actionHeight + spacing * 2 + verticalPadding * 2
+            let panelHeight = min(max(proxy.size.height - fixedHeight, compact ? 62 : 76), compact ? 88 : 112)
 
             VStack(spacing: spacing) {
 
@@ -113,10 +114,10 @@ struct ContentView: View {
                         Image(systemName: "ellipsis")
                             .font(.body.weight(.bold))
                             .frame(maxWidth: .infinity, minHeight: actionHeight)
-                            .background(.secondary.opacity(0.18), in: RoundedRectangle(cornerRadius: compact ? 14 : 16, style: .continuous))
+                            .background(WatchStyle.surface, in: RoundedRectangle(cornerRadius: compact ? 14 : 16, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: compact ? 14 : 16, style: .continuous)
-                                    .stroke(.white.opacity(0.08), lineWidth: 1)
+                                    .stroke(Theme.line, lineWidth: 1)
                             )
                     }
                     .buttonStyle(.plain)
@@ -166,12 +167,15 @@ struct ContentView: View {
     private var startView: some View {
         ScrollView {
             VStack(spacing: 12) {
-                HStack {
+                HStack(spacing: 5) {
                     Image(systemName: "sparkle").foregroundStyle(WatchStyle.lime)
-                    Text("StarPoint").font(.headline.weight(.heavy))
+                    Text("StarPoint").font(.system(.headline, weight: .heavy).width(.expanded))
                 }
+                .accessibilityElement(children: .combine)
                 if let match = session.match {
                     resumeSummary(MatchSummaryDisplay(match: match), isCompact: true)
+                        .padding(8)
+                        .background(NightCourtSurface(cornerRadius: 16, showsCourt: false))
                     Button {
                         isMatchActive = true
                     } label: {
@@ -179,10 +183,17 @@ struct ContentView: View {
                     }
                     .buttonStyle(WatchPrimaryButtonStyle())
                     Button(L10n.text("New match", "Nuova partita")) { isNewMatchConfirmationShown = true }
+                        .buttonStyle(WatchSecondaryButtonStyle())
                 } else {
                     if let preparedMatch {
-                        Text("\(preparedMatch.teamAName) · \(preparedMatch.teamBName)")
-                            .font(.caption).multilineTextAlignment(.center)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Label(preparedMatch.teamAName, systemImage: "square.fill").foregroundStyle(WatchStyle.lime)
+                            Label(preparedMatch.teamBName, systemImage: "square.fill").foregroundStyle(WatchStyle.coral)
+                        }
+                        .font(.caption.weight(.semibold)).labelStyle(WatchTeamLabelStyle())
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(NightCourtSurface(cornerRadius: 14, showsCourt: false))
                         Button(L10n.text("Play prepared match", "Gioca partita pronta")) {
                             session.startFreshMatch(configuration: preparedMatch)
                             if session.match != nil {
@@ -197,10 +208,10 @@ struct ContentView: View {
                     if preparedMatch == nil {
                         quickMatchButton.buttonStyle(WatchPrimaryButtonStyle())
                     } else {
-                        quickMatchButton.buttonStyle(.bordered)
+                        quickMatchButton.buttonStyle(WatchSecondaryButtonStyle())
                     }
                     Button(L10n.text("Players & rules", "Giocatori e regole")) { isSetupShown = true }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(WatchSecondaryButtonStyle())
                 }
                 if pendingCount > 0 {
                     Label("\(pendingCount) " + L10n.text("pending", "in attesa"), systemImage: "arrow.triangle.2.circlepath")
@@ -269,12 +280,12 @@ struct ContentView: View {
         } label: {
             VStack(spacing: 2) {
                 Text(display.name)
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption2.weight(.bold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
 
                 Text(display.pointsText)
-                    .font(.system(size: isCompact ? 34 : 38, weight: .black, design: .rounded))
+                    .font(.scoreboard(size: isCompact ? 32 : 36))
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -309,10 +320,10 @@ struct ContentView: View {
                 .font(.body.weight(.bold))
                 .labelStyle(.iconOnly)
                 .frame(maxWidth: .infinity, minHeight: height)
-                .background(.secondary.opacity(0.18), in: RoundedRectangle(cornerRadius: height < 38 ? 14 : 16, style: .continuous))
+                .background(WatchStyle.surface, in: RoundedRectangle(cornerRadius: height < 38 ? 14 : 16, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: height < 38 ? 14 : 16, style: .continuous)
-                        .stroke(.white.opacity(0.08), lineWidth: 1)
+                        .stroke(Theme.line, lineWidth: 1)
                 )
                 .opacity(isEnabled ? 1 : 0.45)
         }
@@ -387,7 +398,7 @@ struct ContentView: View {
                 .padding(.horizontal, 6)
                 .padding(.vertical, 5)
                 .frame(maxWidth: .infinity)
-                .background(.secondary.opacity(0.16), in: Capsule())
+                .background(WatchStyle.surface, in: Capsule())
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(L10n.text("Elapsed time", "Tempo di gioco"))
             }
@@ -401,14 +412,16 @@ struct ContentView: View {
             Text(title)
                 .foregroundStyle(.secondary)
             Text(value)
-                .fontWeight(.bold)
+                .font(.system(.caption2, weight: .heavy))
                 .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
         }
         .font(.caption2.weight(.semibold))
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .frame(maxWidth: .infinity)
-        .background(.secondary.opacity(0.16), in: Capsule())
+        .background(WatchStyle.surface, in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityValue(value)
@@ -456,10 +469,10 @@ struct ContentView: View {
             Text(title)
                 .foregroundStyle(.secondary)
             Text(value)
-                .fontWeight(.bold)
+                .font(.system(.caption, weight: .heavy))
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.6)
         }
         .font(.caption2)
         .frame(maxWidth: .infinity)
@@ -470,3 +483,12 @@ struct ContentView: View {
     ContentView()
 }
 
+/// Team names keep their own text colour; only the square marker carries the team colour.
+private struct WatchTeamLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon.font(.system(size: 7)).accessibilityHidden(true)
+            configuration.title.foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.7)
+        }
+    }
+}

@@ -17,7 +17,7 @@ Match entry supports a quick explicit outcome, per-set results, interrupted game
 
 Point histories captured on Watch support result review, score progression and decisive-point context. Metadata and player associations can be corrected independently. Replacing an event-recorded result manually requires explicit conversion and removes the incompatible point timeline.
 
-The interface uses ink/teal, lime accents, strong score typography and restrained court geometry, with native navigation, light/dark appearance and English/Italian copy. Controls expose accessibility labels and use text/symbols alongside outcome colors.
+The interface follows a "night court" identity: ink/teal night panels with faint court markings, lime for Team A, wins and primary actions, coral for Team B and losses, and wide scoreboard numerals. Night panels stay dark in both appearances while page surfaces adapt to light/dark; navigation stays native and copy is English/Italian. Statistics show win rates with explicit denominators, win/loss split bars, monthly win/loss charts and rating intervals on a shared scale. Controls expose accessibility labels and use text/symbols alongside outcome colors.
 
 ## Apple Watch
 
@@ -49,7 +49,7 @@ A manual nonstandard result can be explicitly identified. Interrupted, planned a
 - `Shared/Analytics`: deterministic aggregations, reconstructed score timelines and the centralized competitive model, independent of SwiftUI.
 - `Shared/Import`: validated portable JSON/CSV and source-history codecs, independent of presentation.
 - `Shared/Sync`: WatchConnectivity transport and persistent transfer queue.
-- `Shared/Design`: shared bilingual copy boundary.
+- `Shared/Design`: shared bilingual copy boundary and `Theme`, the single source of colours, scoreboard type, radii, spacing and night-court surfaces for iPhone and Watch.
 - `StarPoint`: observable library model, visual components and focused iPhone feature views.
 - `StarPoint Watch App`: scoring, local setup and saved-result views.
 - `StarPointTests`: scoring, lifecycle, migration, integrity, analytics and transfer tests.

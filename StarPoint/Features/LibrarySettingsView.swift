@@ -44,9 +44,9 @@ struct LibrarySettingsView: View {
             }
             Section {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("StarPoint").font(.system(.title, design: .rounded, weight: .bold))
+                    Text("StarPoint").font(.scoreboard(.title, weight: .bold))
                     Text(sp("Effortless during play. Insightful after play.", "Semplice in campo. Ricco di significato dopo.")).font(.subheadline).foregroundStyle(.secondary)
-                    Text(sp("Personal. Offline. Yours.", "Personale. Offline. Tuo.")).font(.caption.weight(.semibold)).foregroundStyle(CourtStyle.teal)
+                    Text(sp("Personal. Offline. Yours.", "Personale. Offline. Tuo.")).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
                 }.padding(.vertical, 8)
             }
         }
