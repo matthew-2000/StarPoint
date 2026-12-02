@@ -210,7 +210,12 @@ struct MatchReviewView: View {
         .background(Theme.background)
         .navigationTitle(sp("Match review", "Dettaglio partita"))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(sp("Edit", "Modifica")) { if let match { editor = .match(match) } } } }
+        .toolbar {
+            if let match, MatchShareCard.canShare(match) {
+                ToolbarItem(placement: .topBarTrailing) { MatchShareButton(match: match) }
+            }
+            ToolbarItem(placement: .topBarTrailing) { Button(sp("Edit", "Modifica")) { if let match { editor = .match(match) } } }
+        }
         .sheet(item: $editor) { _ in NavigationStack { MatchEditorView(library: library, existing: match) } }
         .confirmationDialog(sp("Delete this match?", "Eliminare questa partita?"), isPresented: $confirmsDeletion, titleVisibility: .visible) {
             Button(sp("Delete match", "Elimina partita"), role: .destructive) { if let match { if library.deleteMatch(match) { dismiss() } } }
