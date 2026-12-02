@@ -31,6 +31,14 @@ The Watch works without a reachable iPhone:
 
 Each accepted point is saved before the displayed state advances. The active match restores after app termination. Reset and end actions require confirmation. Preparing another match never replaces active scoring. Scored matches remain stored on Watch while awaiting a durable iPhone receipt.
 
+## Widgets, Live Activity and sharing
+
+- **Watch workout:** with "Record workout" on (default), starting a match also starts a HealthKit tennis workout, so watchOS keeps StarPoint in the foreground on wrist raise and Fitness records heart rate and active energy. Saving or clearing the match ends and saves the workout; an interrupted app reattaches to the running workout. Denied permission or unavailable HealthKit never blocks scoring. Only one workout runs at a time, so the separate Workout app is no longer needed.
+- **Watch complication:** the "Quick match" complication (circular, corner, rectangular, inline) opens StarPoint and starts a quick match with the saved players and rules. It never replaces a match already being scored.
+- **iPhone widget and Live Activity:** while the Watch scores, every change is sent to iPhone as a display-only `LiveMatchSnapshot` (immediate message when reachable, latest application context otherwise). iPhone stores it in the App Group `group.com.matthew.StarPoint` for the "Match in progress" widget (home and lock screen) and shows a Live Activity with points, games, completed sets and Dynamic Island. iOS only lets the app start a Live Activity while it is in the foreground, so it starts when iPhone receives a live score while open or the next time StarPoint is opened during the match; afterwards it updates in the background while the Watch is in range. Snapshots older than three hours are not presented as current. The archive still changes only through the durable completed-result transfer.
+- **Head to head:** Statistics › Explore and player profiles compare two players by stable ID: direct record, set/game totals with coverage, latest five meetings and results as partners.
+- **Share result:** a completed or interrupted match can be shared as a 4:5 night-court scoreboard image through the share sheet. Planned and cancelled entries are not shareable.
+
 ## Scoring and formats
 
 The three established game modes are preserved:
@@ -52,6 +60,7 @@ A manual nonstandard result can be explicitly identified. Interrupted, planned a
 - `Shared/Design`: shared bilingual copy boundary and `Theme`, the single source of colours, scoreboard type, radii, spacing and night-court surfaces for iPhone and Watch.
 - `StarPoint`: observable library model, visual components and focused iPhone feature views.
 - `StarPoint Watch App`: scoring, local setup and saved-result views.
+- `StarPoint Widgets` / `StarPoint Watch Widgets`: WidgetKit extensions for the iPhone widget and Live Activity, and the Watch complication. They compile only the Shared files listed in the project's membership exceptions; `Config` holds their Info.plist and the App Group entitlements.
 - `StarPointTests`: scoring, lifecycle, migration, integrity, analytics and transfer tests.
 
 The active `Match` has a stable UUID, rule and participant snapshots and point events. New event histories are authoritative: loading reconstructs the score and undo cache, and validates ordering/context. Historical `CompletedMatch` records also represent planned, interrupted and cancelled entries. They carry provenance and granularity so an outcome-only entry does not pretend to contain points or complete game totals.

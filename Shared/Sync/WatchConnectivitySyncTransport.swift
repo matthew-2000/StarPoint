@@ -53,6 +53,8 @@ final class WatchConnectivitySyncTransport: NSObject, AppSyncTransport {
     var onCompletedMatchReceived: ((CompletedMatch) -> Void)?
     var onPlayersReceived: (([Player]) -> Void)?
     var onConfiguredMatchReceived: ((CompletedMatch) -> Void)?
+    /// Display-only score of the match being played on Watch; never archived.
+    var onLiveMatchReceived: ((LiveMatchSnapshot) -> Void)?
     var pendingTransferCount: Int { queue.pending.count }
 
     private let store: LocalMatchStore
@@ -96,6 +98,19 @@ final class WatchConnectivitySyncTransport: NSObject, AppSyncTransport {
         guard queue.enqueue(match) else { changed(); return }
         flush()
         changed()
+    }
+
+    /// Best effort: the latest live score replaces any undelivered one. Losing it
+    /// never affects the archive, which travels through the durable result queue.
+    func sendLiveMatch(_ snapshot: LiveMatchSnapshot) {
+        guard let session, session.activationState == .activated,
+              let payload = try? encoder.encode(snapshot) else { return }
+        let message: [String: Any] = ["version": 1, "kind": "liveMatch", "payload": payload]
+        if session.isReachable { session.sendMessage(message, replyHandler: nil, errorHandler: { _ in }) }
+        #if os(watchOS)
+        // Watch sends no other application context, so this only carries the latest live score.
+        try? session.updateApplicationContext(message)
+        #endif
     }
 
     private func publishConfiguration() {
@@ -151,6 +166,10 @@ final class WatchConnectivitySyncTransport: NSObject, AppSyncTransport {
             onCompletedMatchReceived?(match)
             sendAcknowledgement(id: match.id)
             changed()
+        case "liveMatch":
+            guard let payload = message["payload"] as? Data,
+                  let snapshot = try? decoder.decode(LiveMatchSnapshot.self, from: payload) else { return }
+            onLiveMatchReceived?(snapshot)
         case "ack":
             guard let raw = message["matchID"] as? String, let id = UUID(uuidString: raw), queue.acknowledge(id: id) else { return }
             changed()

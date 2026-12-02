@@ -18,6 +18,7 @@ final class LibraryModel {
         transport = WatchConnectivitySyncTransport(store: storage)
         reload()
         transport.onCompletedMatchReceived = { [weak self] _ in self?.reload() }
+        transport.onLiveMatchReceived = { snapshot in LiveMatchPresenter.shared.receive(snapshot) }
         transport.activate()
         sendConfiguration()
     }

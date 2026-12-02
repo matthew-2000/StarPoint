@@ -33,7 +33,7 @@ Support Dynamic Type, VoiceOver, Reduce Motion and adequate contrast. Wins and l
 
 ## Scope boundaries
 
-No accounts, authentication, remote backend/database, cloud sync, public sharing, social features, online multiplayer, clubs/tournaments, subscriptions or monetization. No HealthKit, widgets, Live Activities or complications in this evolution. Local player comparisons, rankings, history and analytics are in scope.
+No accounts, authentication, remote backend/database, cloud sync, public sharing, social features, online multiplayer, clubs/tournaments, subscriptions or monetization. HealthKit is limited to the Watch workout session that keeps StarPoint in the foreground during an active match (tennis activity type, heart rate and active energy); it never gates scoring and its data does not enter the archive. The iPhone widget and Live Activity and the Watch quick-match complication are display and launch surfaces only: Watch live scores reach them as best-effort, display-only snapshots that never enter the archive. Match result images are shared only through the system share sheet at the user's request. Local player comparisons, rankings, history and analytics are in scope.
 
 ## Development and verification
 

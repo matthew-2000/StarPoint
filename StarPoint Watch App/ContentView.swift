@@ -13,6 +13,7 @@ struct ContentView: View {
 
     @State private var syncTransport = WatchConnectivitySyncTransport()
     @State private var session = ActiveMatchSession()
+    @State private var workout = WatchWorkoutController()
     @State private var isMatchActive = false
     @State private var isMatchActionsShown = false
     @State private var isNewMatchConfirmationShown = false
@@ -40,8 +41,14 @@ struct ContentView: View {
             configureSync()
             syncTransport.activate()
             refreshLocalState()
+            syncWorkout()
         }
         .onReceive(NotificationCenter.default.publisher(for: .starPointSyncChanged)) { _ in refreshLocalState() }
+        .onChange(of: session.match?.id) { _, _ in syncWorkout() }
+        .onChange(of: session.match) { previous, current in
+            if let current { syncTransport.sendLiveMatch(LiveMatchSnapshot(match: current)) }
+            else if let previous { syncTransport.sendLiveMatch(LiveMatchSnapshot(match: previous, ended: true)) }
+        }
         .onOpenURL { url in
             // The quick-match complication never replaces a match already being scored.
             guard StarPointLink.isQuickMatch(url) else { return }
@@ -223,6 +230,15 @@ struct ContentView: View {
                     Button(L10n.text("Players & rules", "Giocatori e regole")) { isSetupShown = true }
                         .buttonStyle(WatchSecondaryButtonStyle())
                 }
+                Toggle(isOn: Binding(get: { workout.isEnabled }, set: { workout.isEnabled = $0; syncWorkout() })) {
+                    Label(L10n.text("Record workout", "Registra allenamento"), systemImage: "figure.tennis")
+                        .font(.caption.weight(.semibold))
+                }
+                .tint(WatchStyle.lime)
+                .accessibilityHint(L10n.text("Keeps StarPoint on screen during the match and saves a tennis workout in Fitness", "Tiene StarPoint in primo piano durante la partita e salva un allenamento tennis in Fitness"))
+                if let reason = workout.unavailableReason {
+                    Text(reason).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
                 if pendingCount > 0 {
                     Label("\(pendingCount) " + L10n.text("pending", "in attesa"), systemImage: "arrow.triangle.2.circlepath")
                         .font(.caption2).foregroundStyle(.secondary)
@@ -251,6 +267,12 @@ struct ContentView: View {
             Label(L10n.text("Quick match", "Partita rapida"), systemImage: "play.fill")
                 .frame(maxWidth: .infinity)
         }
+    }
+
+    /// The workout follows the active match: started with it, ended when it is saved or cleared.
+    private func syncWorkout() {
+        let active = session.match != nil
+        Task { await workout.sync(matchIsActive: active) }
     }
 
     private func refreshLocalState() {

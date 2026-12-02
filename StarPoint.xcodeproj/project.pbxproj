@@ -15,6 +15,7 @@
 		3B99E8272FE0166D00A8C902 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 3B99E8212FE0166D00A8C902 /* README.md */; };
 		3BE9D98F2FDD962700E42BF7 /* StarPoint Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 3BE9D98E2FDD962700E42BF7 /* StarPoint Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		5A10000C0000000000000000 /* StarPoint Watch Widgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5A1000010000000000000000 /* StarPoint Watch Widgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		5A20000C0000000000000000 /* StarPoint Widgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5A2000010000000000000000 /* StarPoint Widgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -31,6 +32,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 5A1000030000000000000000;
 			remoteInfo = "StarPoint Watch Widgets";
+		};
+		5A20000A0000000000000000 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3BE9D9792FDD962600E42BF7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 5A2000030000000000000000;
+			remoteInfo = "StarPoint Widgets";
 		};
 /* End PBXContainerItemProxy section */
 
@@ -57,6 +65,17 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A20000D0000000000000000 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				5A20000C0000000000000000 /* StarPoint Widgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -70,6 +89,19 @@
 			);
 			target = 5A1000030000000000000000 /* StarPoint Watch Widgets */;
 		};
+		5A20000E0000000000000000 /* Exceptions for "Shared" folder in "StarPoint Widgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Design/Theme.swift,
+				Design/Localization.swift,
+				Design/LiveMatchWidgetKind.swift,
+				Domain/Team.swift,
+				Domain/ScoringMode.swift,
+				Domain/StarPointLink.swift,
+				Domain/LiveMatchSnapshot.swift,
+			);
+			target = 5A2000030000000000000000 /* StarPoint Widgets */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileReference section */
@@ -80,6 +112,7 @@
 		3BE9D9A42FDD96DA00E42BF7 /* AGENTS.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = AGENTS.md; sourceTree = "<group>"; };
 		3BE9D9A82FDD9A8A00E42BF7 /* StarPointTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StarPointTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5A1000010000000000000000 /* StarPoint Watch Widgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "StarPoint Watch Widgets.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		5A2000010000000000000000 /* StarPoint Widgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "StarPoint Widgets.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -96,6 +129,7 @@
 		3BE9D9A62FDD9A8A00E42BF7 /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
+				5A20000E0000000000000000 /* Exceptions for "Shared" folder in "StarPoint Widgets" target */,
 				5A10000E0000000000000000 /* Exceptions for "Shared" folder in "StarPoint Watch Widgets" target */,
 			);
 			path = Shared;
@@ -109,6 +143,11 @@
 		5A1000020000000000000000 /* StarPoint Watch Widgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = "StarPoint Watch Widgets";
+			sourceTree = "<group>";
+		};
+		5A2000020000000000000000 /* StarPoint Widgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "StarPoint Widgets";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -142,6 +181,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A2000050000000000000000 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -166,6 +212,7 @@
 				3BE9D9812FDD962600E42BF7 /* StarPoint.app */,
 				3BE9D98E2FDD962700E42BF7 /* StarPoint Watch App.app */,
 				3BE9D9A82FDD9A8A00E42BF7 /* StarPointTests.xctest */,
+				5A2000010000000000000000 /* StarPoint Widgets.appex */,
 				5A1000010000000000000000 /* StarPoint Watch Widgets.appex */,
 			);
 			name = Products;
@@ -182,10 +229,12 @@
 				3BE9D97E2FDD962600E42BF7 /* Frameworks */,
 				3BE9D97F2FDD962600E42BF7 /* Resources */,
 				3BE9D99E2FDD962800E42BF7 /* Embed Watch Content */,
+				5A20000D0000000000000000 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				5A20000B0000000000000000 /* PBXTargetDependency */,
 				3BE9D9912FDD962700E42BF7 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
@@ -269,6 +318,28 @@
 			productReference = 5A1000010000000000000000 /* StarPoint Watch Widgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		5A2000030000000000000000 /* StarPoint Widgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5A2000070000000000000000 /* Build configuration list for PBXNativeTarget "StarPoint Widgets" */;
+			buildPhases = (
+				5A2000040000000000000000 /* Sources */,
+				5A2000050000000000000000 /* Frameworks */,
+				5A2000060000000000000000 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				5A2000020000000000000000 /* StarPoint Widgets */,
+			);
+			name = "StarPoint Widgets";
+			packageProductDependencies = (
+			);
+			productName = "StarPoint Widgets";
+			productReference = 5A2000010000000000000000 /* StarPoint Widgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -279,6 +350,9 @@
 				LastSwiftUpdateCheck = 2630;
 				LastUpgradeCheck = 2630;
 				TargetAttributes = {
+					5A2000030000000000000000 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					5A1000030000000000000000 = {
 						CreatedOnToolsVersion = 27.2;
 					};
@@ -311,6 +385,7 @@
 				3BE9D98D2FDD962700E42BF7 /* StarPoint Watch App */,
 				3BE9D9A92FDD9A8A00E42BF7 /* StarPointTests */,
 				5A1000030000000000000000 /* StarPoint Watch Widgets */,
+				5A2000030000000000000000 /* StarPoint Widgets */,
 			);
 		};
 /* End PBXProject section */
@@ -350,6 +425,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A2000060000000000000000 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -381,6 +463,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5A2000040000000000000000 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -393,6 +482,11 @@
 			isa = PBXTargetDependency;
 			target = 5A1000030000000000000000 /* StarPoint Watch Widgets */;
 			targetProxy = 5A10000A0000000000000000 /* PBXContainerItemProxy */;
+		};
+		5A20000B0000000000000000 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 5A2000030000000000000000 /* StarPoint Widgets */;
+			targetProxy = 5A20000A0000000000000000 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -518,12 +612,16 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = StarPoint;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/StarPointWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = W5F66P2G2K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/StarPointWatch-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = StarPoint;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "StarPoint reads heart rate and active energy during your match. StarPoint legge battito e calorie attive durante la partita.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "StarPoint saves each match as a tennis workout in Fitness. StarPoint salva ogni partita come allenamento tennis in Fitness.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.matthew.StarPoint;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -551,12 +649,16 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = StarPoint;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/StarPointWatch.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = W5F66P2G2K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/StarPointWatch-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = StarPoint;
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "StarPoint reads heart rate and active energy during your match. StarPoint legge battito e calorie attive durante la partita.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "StarPoint saves each match as a tennis workout in Fitness. StarPoint salva ogni partita come allenamento tennis in Fitness.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.matthew.StarPoint;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -586,12 +688,15 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = StarPoint;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/StarPoint.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = W5F66P2G2K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/StarPoint-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = StarPoint;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -622,12 +727,15 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = StarPoint;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/StarPoint.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = W5F66P2G2K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/StarPoint-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = StarPoint;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -774,6 +882,71 @@
 			};
 			name = Release;
 		};
+		5A2000080000000000000000 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = W5F66P2G2K;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/StarPointWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = StarPoint;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.matthew.StarPoint.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_ENTITLEMENTS = Config/StarPointWidgets.entitlements;
+			};
+			name = Debug;
+		};
+		5A2000090000000000000000 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = W5F66P2G2K;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/StarPointWidgets-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = StarPoint;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.matthew.StarPoint.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				CODE_SIGN_ENTITLEMENTS = Config/StarPointWidgets.entitlements;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -818,6 +991,15 @@
 			buildConfigurations = (
 				5A1000080000000000000000 /* Debug */,
 				5A1000090000000000000000 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5A2000070000000000000000 /* Build configuration list for PBXNativeTarget "StarPoint Widgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A2000080000000000000000 /* Debug */,
+				5A2000090000000000000000 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

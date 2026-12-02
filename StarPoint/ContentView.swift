@@ -39,7 +39,12 @@ struct ContentView: View {
         .alert(sp("Apple Watch", "Apple Watch"), isPresented: Binding(get: { library.notice != nil }, set: { if !$0 { library.notice = nil } })) {
             Button("OK") { library.notice = nil }
         } message: { Text(library.notice ?? "") }
-        .onChange(of: scenePhase) { _, value in if value == .active { library.reload() } }
+        .onChange(of: scenePhase) { _, value in
+            if value == .active {
+                library.reload()
+                LiveMatchPresenter.shared.refresh()
+            }
+        }
     }
 
     private var settingsButton: some ToolbarContent {
