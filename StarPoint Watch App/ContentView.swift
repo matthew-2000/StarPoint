@@ -25,6 +25,15 @@ struct ContentView: View {
     @State private var storageError: String?
     @State private var savedMatch: CompletedMatch?
     @State private var quickLineup: MatchSettings?
+    @State private var lastPointTap: Date = .distantPast
+    @Environment(\.isLuminanceReduced) private var isLuminanceReduced
+
+    /// A second point inside this window is a sweaty double touch, not a rally.
+    private static let pointTapGuard: TimeInterval = 0.4
+
+    private var isMatchFinished: Bool {
+        session.match?.status == .complete
+    }
 
     private var display: ScoreDisplay? {
         session.display
@@ -42,6 +51,8 @@ struct ContentView: View {
             configureSync()
             syncTransport.activate()
             refreshLocalState()
+            // After a relaunch mid-match, go straight back to the scoreboard.
+            if session.match != nil { isMatchActive = true }
             syncWorkout()
         }
         .onReceive(NotificationCenter.default.publisher(for: .starPointSyncChanged)) { _ in refreshLocalState() }
@@ -79,13 +90,15 @@ struct ContentView: View {
         GeometryReader { proxy in
             let compact = proxy.size.height < 215
             let spacing: CGFloat = compact ? 4 : 5
-            let verticalPadding: CGFloat = compact ? 4 : 6
             let statusHeight: CGFloat = compact ? 20 : 24
             let scoreHeight: CGFloat = compact ? 24 : 28
-            let actionHeight: CGFloat = 44
             let showsStatus = display.pressurePoint != nil || shouldShowStatusPill(display.statusText) || session.match.map({ ScoreEngine.gamePointState(for: $0) == .starPoint }) == true
-            let fixedHeight = (showsStatus ? statusHeight + spacing : 0) + scoreHeight + actionHeight + spacing * 2 + verticalPadding * 2
-            let panelHeight = min(max(proxy.size.height - fixedHeight, compact ? 62 : 76), compact ? 88 : 112)
+            // On 40 mm a status line costs the room the action row needs: the row gives
+            // up a few points instead of sliding off the bottom edge.
+            let actionHeight: CGFloat = compact && showsStatus ? 38 : 44
+            let gaps = spacing * (showsStatus ? 3 : 2)
+            let fixedHeight = (showsStatus ? statusHeight : 0) + scoreHeight + actionHeight + gaps
+            let panelHeight = min(max(proxy.size.height - fixedHeight, compact ? 56 : 76), compact ? 88 : 112)
 
             VStack(spacing: spacing) {
 
@@ -97,22 +110,22 @@ struct ContentView: View {
                 if let pressure = display.pressurePoint {
                     HStack {
                         Spacer()
-                        statusPill(pressureText(pressure, display: display), isHighlighted: true)
+                        statusPill(pressureText(pressure, display: display), height: statusHeight, isHighlighted: true)
                         Spacer()
                     }
                     .frame(height: statusHeight)
                 } else if shouldShowStatusPill(display.statusText) || session.match.map({ ScoreEngine.gamePointState(for: $0) == .starPoint }) == true {
                     HStack {
                         Spacer()
-                        statusPill(statusLabel(display))
+                        statusPill(statusLabel(display), height: statusHeight)
                         Spacer()
                     }
                     .frame(height: statusHeight)
                 }
 
-                scoreStrip(display: display, height: scoreHeight)
+                scoreStrip(display: display, height: scoreHeight, isCompact: compact)
 
-                Spacer()
+                Spacer(minLength: 0)
 
                 HStack(spacing: 6) {
                     matchActionButton(
@@ -123,24 +136,42 @@ struct ContentView: View {
                     ) {
                         session.undoLastPoint()
                         checkStorageError()
-                        playTapHaptic()
+                        // A distinct tap so an undo is felt apart from a point without looking.
+                        WKInterfaceDevice.current().play(.directionDown)
                     }
 
-                    Button {
-                        isMatchActionsShown = true
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.body.weight(.bold))
-                            .frame(maxWidth: .infinity, minHeight: actionHeight)
-                            .background(WatchStyle.surface, in: RoundedRectangle(cornerRadius: compact ? 14 : 16, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: compact ? 14 : 16, style: .continuous)
-                                    .stroke(Theme.line, lineWidth: 1)
-                            )
+                    if isMatchFinished {
+                        Button {
+                            isEndMatchConfirmationShown = true
+                        } label: {
+                            Label(L10n.text("Save", "Salva"), systemImage: "checkmark")
+                                .font(.body.weight(.bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .foregroundStyle(WatchStyle.ink)
+                                .frame(maxWidth: .infinity, minHeight: actionHeight)
+                                .background(WatchStyle.lime, in: RoundedRectangle(cornerRadius: compact ? 14 : 16, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L10n.text("End and Save", "Termina e salva"))
+                        .accessibilityHint(L10n.text("Saves the finished match", "Salva la partita finita"))
+                    } else {
+                        Button {
+                            isMatchActionsShown = true
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.body.weight(.bold))
+                                .frame(maxWidth: .infinity, minHeight: actionHeight)
+                                .background(WatchStyle.surface, in: RoundedRectangle(cornerRadius: compact ? 14 : 16, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: compact ? 14 : 16, style: .continuous)
+                                        .stroke(Theme.line, lineWidth: 1)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L10n.text("Match actions", "Azioni partita"))
+                        .accessibilityHint(L10n.text("Shows reset and end match actions", "Mostra le azioni per azzerare e terminare"))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.text("Match actions", "Azioni partita"))
-                    .accessibilityHint(L10n.text("Shows reset and end match actions", "Mostra le azioni per azzerare e terminare"))
                 }
             }
             .padding(.horizontal, 0)
@@ -259,7 +290,9 @@ struct ContentView: View {
             }
             Button(L10n.text("Cancel", "Annulla"), role: .cancel) { }
         } message: {
-            Text(L10n.text("The current score will be saved as interrupted.", "Il punteggio corrente verrà salvato come partita interrotta."))
+            Text(isMatchFinished
+                 ? L10n.text("The finished match will be saved.", "La partita finita verrà salvata.")
+                 : L10n.text("The current score will be saved as interrupted.", "Il punteggio corrente verrà salvato come partita interrotta."))
         }
     }
 
@@ -303,6 +336,9 @@ struct ContentView: View {
 
     private func pointButton(for team: Team, display: TeamScoreDisplay, height: CGFloat, isCompact: Bool, isUnderPressure: Bool) -> some View {
         Button {
+            let now = Date()
+            guard now.timeIntervalSince(lastPointTap) >= Self.pointTapGuard else { return }
+            lastPointTap = now
             let previousSets = (session.match?.teamA.sets ?? 0) + (session.match?.teamB.sets ?? 0)
             let previousGames = (session.match?.teamA.games ?? 0) + (session.match?.teamB.games ?? 0)
             let previousPressure = session.display?.pressurePoint
@@ -335,15 +371,18 @@ struct ContentView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
             }
-            .foregroundStyle(WatchStyle.ink)
+            // Wrist down (Always On) the buttons turn into outlines: the score stays
+            // readable without two bright panels lighting the dimmed screen.
+            .foregroundStyle(isLuminanceReduced ? WatchStyle.teamColor(team) : WatchStyle.ink)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(
                 RoundedRectangle(cornerRadius: isCompact ? 14 : 16, style: .continuous)
-                    .fill(WatchStyle.teamColor(team))
+                    .fill(isLuminanceReduced ? Color.clear : WatchStyle.teamColor(team))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: isCompact ? 14 : 16, style: .continuous)
-                    .strokeBorder(.white, lineWidth: isUnderPressure ? 3 : 0)
+                    .strokeBorder(isLuminanceReduced ? WatchStyle.teamColor(team) : .white,
+                                  lineWidth: isLuminanceReduced ? (isUnderPressure ? 3 : 1.5) : (isUnderPressure ? 3 : 0))
             )
         }
         .buttonStyle(.plain)
@@ -404,6 +443,9 @@ struct ContentView: View {
 
     /// Advantages point at the team's button instead of repeating its player names.
     private func statusLabel(_ display: ScoreDisplay) -> String {
+        if let match = session.match, match.status == .complete, let winner = winner(of: match) {
+            return pointing("🏆 " + L10n.text("Match won", "Partita vinta"), at: winner)
+        }
         if let match = session.match, match.status == .active, !ScoreEngine.isTieBreak(in: match) {
             switch ScoreEngine.gamePointState(for: match) {
             case let .advantage(team):
@@ -414,6 +456,12 @@ struct ContentView: View {
             }
         }
         return localizedStatus(display.statusText)
+    }
+
+    private func winner(of match: Match) -> Team? {
+        if match.teamA.sets >= match.rules.setsToWin { return .teamA }
+        if match.teamB.sets >= match.rules.setsToWin { return .teamB }
+        return nil
     }
 
     private func localizedStatus(_ status: String) -> String {
@@ -431,15 +479,14 @@ struct ContentView: View {
         return status
     }
 
-    private func statusPill(_ status: String, isHighlighted: Bool = false) -> some View {
+    private func statusPill(_ status: String, height: CGFloat, isHighlighted: Bool = false) -> some View {
         Text(status)
             .font(.caption2.weight(.bold))
             .lineLimit(1)
             .minimumScaleFactor(0.55)
             .foregroundStyle(isHighlighted ? WatchStyle.ink : WatchStyle.lime)
             .padding(.horizontal, 9)
-            .padding(.vertical, 3)
-            .frame(height: 24)
+            .frame(height: height)
             .background(isHighlighted ? AnyShapeStyle(Color.white) : AnyShapeStyle(WatchStyle.lime.opacity(0.16)), in: Capsule())
     }
 
@@ -453,13 +500,16 @@ struct ContentView: View {
         return pointing((isStarPoint ? "★ " : "") + label, at: pressure.team)
     }
 
-    private func scoreStrip(display: ScoreDisplay, height: CGFloat) -> some View {
+    private func scoreStrip(display: ScoreDisplay, height: CGFloat, isCompact: Bool) -> some View {
         HStack(spacing: 5) {
             scoreBadge(title: "G", value: display.gamesText, accessibilityTitle: L10n.text("Games", "Game"))
             scoreBadge(title: "S", value: display.setsText, accessibilityTitle: L10n.text("Sets", "Set"))
             if let startedAt = session.match?.startedAt {
                 HStack(spacing: 3) {
-                    Image(systemName: "timer").foregroundStyle(.secondary)
+                    if !isCompact {
+                        Image(systemName: "timer").foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                    }
                     Text(startedAt, style: .timer)
                         .fontWeight(.bold)
                         .monospacedDigit()
@@ -467,9 +517,10 @@ struct ContentView: View {
                         .minimumScaleFactor(0.6)
                 }
                 .font(.caption2.weight(.semibold))
-                .padding(.horizontal, 6)
+                .padding(.horizontal, isCompact ? 4 : 6)
                 .padding(.vertical, 5)
                 .frame(maxWidth: .infinity)
+                .layoutPriority(1)
                 .background(WatchStyle.surface, in: Capsule())
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(L10n.text("Elapsed time", "Tempo di gioco"))
@@ -490,9 +541,10 @@ struct ContentView: View {
                 .minimumScaleFactor(0.7)
         }
         .font(.caption2.weight(.semibold))
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 7)
         .padding(.vertical, 5)
-        .frame(maxWidth: .infinity)
+        // Games and sets keep their natural width so the match clock is never cut off.
+        .fixedSize()
         .background(WatchStyle.surface, in: Capsule())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityTitle)

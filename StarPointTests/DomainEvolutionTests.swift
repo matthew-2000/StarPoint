@@ -238,6 +238,25 @@ final class DomainEvolutionTests: XCTestCase {
         XCTAssertNil(completed.duration)
     }
 
+    func testFinishedMatchDurationEndsOnWinningPointNotOnSave() {
+        var match = Match.new(teamAName: "A", teamBName: "B")
+        match.startedAt = Date(timeIntervalSince1970: 1_000)
+        winGames(12, for: .teamA, in: &match)
+        XCTAssertEqual(match.status, .complete)
+        match.events[match.events.count - 1].timestamp = Date(timeIntervalSince1970: 1_600)
+        let completed = CompletedMatch(match: match, completedAt: Date(timeIntervalSince1970: 3_000))
+        XCTAssertEqual(completed.duration, 600)
+    }
+
+    func testInterruptedMatchDurationRunsUntilSave() {
+        var match = Match.new(teamAName: "A", teamBName: "B")
+        match.startedAt = Date(timeIntervalSince1970: 1_000)
+        ScoreEngine.addPoint(to: .teamA, in: &match)
+        let completed = CompletedMatch(match: match, completedAt: Date(timeIntervalSince1970: 3_000))
+        XCTAssertEqual(completed.status, .interrupted)
+        XCTAssertEqual(completed.duration, 2_000)
+    }
+
     private func winGames(_ count: Int, for team: Team, in match: inout Match) {
         for _ in 0..<count { for _ in 0..<4 { ScoreEngine.addPoint(to: team, in: &match) } }
     }

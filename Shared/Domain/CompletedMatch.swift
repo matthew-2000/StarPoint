@@ -44,6 +44,7 @@ struct CompletedMatch: Codable, Equatable, Identifiable {
 
     init(match: Match, completedAt: Date = Date()) {
         let finished = match.status == .complete && max(match.teamA.sets, match.teamB.sets) >= match.rules.setsToWin
+        // A finished match ends on its winning point, however long the Watch waits before saving.
         let outcome: MatchOutcome = finished
             ? (match.teamA.sets >= match.rules.setsToWin ? .teamA : match.teamB.sets >= match.rules.setsToWin ? .teamB : .unknown)
             : .unknown
@@ -54,7 +55,7 @@ struct CompletedMatch: Codable, Equatable, Identifiable {
             participants: match.participants, rules: match.rules, status: finished ? .complete : .interrupted,
             outcome: outcome, source: .watch, granularity: match.eventHistoryComplete ? .points : .outcome,
             sets: match.setResults, events: match.events, startedAt: match.eventHistoryComplete ? match.startedAt : nil,
-            duration: match.eventHistoryComplete ? max(0, completedAt.timeIntervalSince(match.startedAt)) : nil, venue: match.venue, notes: match.notes, updatedAt: completedAt)
+            duration: match.eventHistoryComplete ? max(0, (finished ? match.events.last?.timestamp ?? completedAt : completedAt).timeIntervalSince(match.startedAt)) : nil, venue: match.venue, notes: match.notes, updatedAt: completedAt)
     }
 
     var usesReportedSetScores: Bool { importMetadata?.preservesSourceScores == true }

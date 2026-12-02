@@ -24,12 +24,12 @@ The interface follows a "night court" identity: ink/teal night panels with faint
 The Watch works without a reachable iPhone:
 
 1. Start a quick match using locally saved defaults, choose players/rules locally, or start an iPhone-prepared match.
-2. Tap either large team button to add a point.
-3. Undo a mistake, including the final winning point.
-4. End and save the match; an early stop is marked interrupted with no inferred winner.
+2. Tap either large team button to add a point. A second point tap within 0.4 s is ignored as an accidental double touch.
+3. Undo a mistake, including the final winning point. Undo has its own haptic, distinct from a point.
+4. End and save the match; an early stop is marked interrupted with no inferred winner. Once the winning point is scored, the scoreboard points at the winning side and the actions button becomes a direct "Save" (still confirmed). A finished match's duration ends on its winning point, not when it is saved.
 5. Review the saved result and pending-transfer status.
 
-Each accepted point is saved before the displayed state advances. The active match restores after app termination. Reset and end actions require confirmation. Preparing another match never replaces active scoring. Scored matches remain stored on Watch while awaiting a durable iPhone receipt.
+Each accepted point is saved before the displayed state advances. The active match restores after app termination and reopens straight on the scoreboard. In Always On (wrist down) the point buttons become team-coloured outlines instead of bright fills. On 40 mm, when a status line is shown, the action row gives up a few points so it stays on screen. Reset and end actions require confirmation. Preparing another match never replaces active scoring. Scored matches remain stored on Watch while awaiting a durable iPhone receipt.
 
 ## Widgets, Live Activity and sharing
 
