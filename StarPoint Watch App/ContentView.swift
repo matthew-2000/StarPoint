@@ -42,6 +42,16 @@ struct ContentView: View {
             refreshLocalState()
         }
         .onReceive(NotificationCenter.default.publisher(for: .starPointSyncChanged)) { _ in refreshLocalState() }
+        .onOpenURL { url in
+            // The quick-match complication never replaces a match already being scored.
+            guard StarPointLink.isQuickMatch(url) else { return }
+            if session.match == nil {
+                savedMatch = nil
+                session.startFreshMatch()
+                checkStorageError()
+            }
+            isMatchActive = session.match != nil
+        }
         .sheet(isPresented: $isSetupShown) {
             WatchMatchSetupView {
                 session.startFreshMatch()
