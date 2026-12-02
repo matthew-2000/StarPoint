@@ -126,6 +126,10 @@ struct AnalyticsView: View {
                             AnalysisRoute(title: sp("Who is hardest to beat?", "Chi è più difficile da battere?"), subtitle: sp("Results against each opponent", "Risultati contro ogni avversario"), icon: "figure.tennis")
                         }
                         Divider()
+                        NavigationLink { HeadToHeadView(library: library, firstID: player.id, secondID: opponentID) } label: {
+                            AnalysisRoute(title: sp("Head to head", "Testa a testa"), subtitle: sp("Direct record and latest meetings with one player", "Bilancio diretto e ultimi confronti con un giocatore"), icon: "person.line.dotted.person")
+                        }
+                        Divider()
                         NavigationLink { ObservedDetailView(library: library, player: player, filter: filter, scope: scope) } label: {
                             AnalysisRoute(title: sp("Scores and match details", "Punteggi e dettagli"), subtitle: sp("Sets, games and recorded points", "Set, game e punti registrati"), icon: "list.number")
                         }

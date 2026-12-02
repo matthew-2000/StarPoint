@@ -140,6 +140,16 @@ struct PlayerProfileView: View {
                             Label(sp("Results, partners & opponents", "Risultati, compagni e avversari"), systemImage: "chart.bar.xaxis")
                                 .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                         }
+                        NavigationLink {
+                            if let owner = library.owner, owner.id != playerID {
+                                HeadToHeadView(library: library, firstID: owner.id, secondID: playerID)
+                            } else {
+                                HeadToHeadView(library: library, firstID: playerID)
+                            }
+                        } label: {
+                            Label(library.owner.map { $0.id != playerID } == true ? sp("Head to head with you", "Testa a testa con te") : sp("Head to head", "Testa a testa"), systemImage: "person.line.dotted.person")
+                                .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                        }
                     }
                     NavigationLink {
                         PlayerRatingDetail(library: library, playerID: playerID)
